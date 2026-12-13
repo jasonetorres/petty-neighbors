@@ -13,3 +13,9 @@ Production uses the Vercel function in api/yard.ts with a connected private Blob
 Use Build to select a property, place up to 40 pieces from Decor and Nature, erase or undo, then save. The Stylist is under Yard and the player portrait. Visitors see the saved owner on the porch. Styling is free. Jobs pay coins for house upgrades and landscaping. Removed pieces stay in storage. Run node lots.mjs to test chores, mail, pranks and the camera. Run node personalize.mjs against the local server for an automated two-phone check.
 
 In Safari use Share → Add to Home Screen and enable Open as Web App if available. The installed game requires internet. Save Profile → My link privately before installing. If the standalone app opens a new neighborhood, use Profile → Restore to paste the link.
+
+## Houses
+
+Tap House to build or customize an exterior. Select Rooms to lay floors, place partitions and doorways, and furnish the house. The arrow marks the entrance. Walk previews the layout. Return to Edit rooms to save it. Tap a built house to visit. Existing purchased tiers retain their value.
+
+Run node housing.mjs against the development server to test saving through a simulated network failure and walking through a friend's house. Production mutations carry an operation ID so a retry after a dropped response won't charge twice within the last 64 moves.

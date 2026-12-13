@@ -1,3 +1,4 @@
+import { facade } from "./house";
 import { people } from "./tailor";
 import Phaser from "phaser";
 import { atlas, index, objects } from "./art";
@@ -96,10 +97,18 @@ export class Block extends Phaser.Scene {
     if (this.hasHouse) {
       const size = [148, 189, 216, 240][house];
       this.add.ellipse(180, 294, size * 0.82, 24, 0x402836, 0.24);
-      this.add
-        .image(180, 306, "homes", house)
-        .setOrigin(0.5, 0.91)
-        .setDisplaySize(size, size);
+      if (d.plan) {
+        if (this.textures.exists("custom")) this.textures.remove("custom");
+        this.textures.addCanvas("custom", facade(d.plan, house));
+        this.add
+          .image(180, 306, "custom")
+          .setOrigin(0.5, 0.95)
+          .setDisplaySize(size, (size * 112) / 120);
+      } else
+        this.add
+          .image(180, 306, "homes", house)
+          .setOrigin(0.5, 0.91)
+          .setDisplaySize(size, size);
     }
     for (const [id, x, y] of [...d.garden].sort((a, b) => a[2] - b[2])) {
       const size = [

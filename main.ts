@@ -1,3 +1,5 @@
+import { facade, interior, route, parts, options } from "./house";
+import { newPlan, type Plan } from "./rules";
 import { estimate, owned, amount, prices, stages, jobs } from "./rules";
 import Phaser from "phaser";
 import "@fontsource/pixelify-sans/700.css";
@@ -201,6 +203,151 @@ function remember() {
     p +
     "; Max-Age=31536000; SameSite=Strict; Path=/; Secure";
 }
+let paint = 0,
+  position = 67,
+  walking = false,
+  frontPart = 0;
+let historyPlan: Plan[] = [];
+function houseScreen() {
+  const d = draft!,
+    h = d.plan!;
+  const view = editing === "tour";
+  const bill = estimate(s.players[p], d);
+  const back = btn("cancel", "×");
+  const save = btn("save", bill ? "Pay " + bill : "Save", "red");
+  const head =
+    '<div class="tabs">' +
+    back +
+    (view
+      ? names[lot] + "'s home"
+      : btn("outside", "Exterior", editing === "outside" ? "red" : "") +
+        btn("rooms", "Rooms", editing === "rooms" ? "red" : "") +
+        save) +
+    "</div>";
+  if (editing === "outside") {
+    hud.innerHTML =
+      '<div class="studio architecture">' +
+      head +
+      '<div class="preview"><img src="' +
+      facade(h, d.house).toDataURL() +
+      '"></div><div class="chooser">' +
+      btn("tierdown", "&lt;") +
+      homes[d.house] +
+      " • " +
+      s.players[p].coins +
+      " coins" +
+      btn("tierup", "&gt;") +
+      '</div><div class="cats">' +
+      parts
+        .map((part, i) => btn("part" + i, part, frontPart === i ? "red" : ""))
+        .join("") +
+      '</div><div class="choices">' +
+      options[frontPart]
+        .map((item, i) =>
+          btn("finish" + i, item, h.front[frontPart] === i ? "red" : ""),
+        )
+        .join("") +
+      "</div></div>";
+    return;
+  }
+  const piece = (i: number) =>
+    '<i style="background-position:' +
+    (i % 3) * 50 +
+    "% " +
+    Math.floor(i / 3) * 50 +
+    '%"></i>';
+  const cells = h.tiles
+    .map((tile, i) =>
+      btn(
+        "cell" + i,
+        h.pieces[i] ? piece(h.pieces[i] - 1) : i === 67 ? "▼" : "",
+        "floor f" + tile,
+      ),
+    )
+    .join("");
+  hud.innerHTML =
+    '<div class="studio architecture">' +
+    head +
+    '<div class="floorplan">' +
+    cells +
+    (view ? '<img class="walker" src="' + icons[names[p]] + '">' : "") +
+    "</div>" +
+    (view
+      ? "<small>Tap the floor to walk.</small>" + btn("cancel", "Back to yard")
+      : '<div class="chooser">' +
+        btn("rewind", "Undo") +
+        interior[paint] +
+        btn("tour", "Walk") +
+        '</div><div class="palette">' +
+        interior
+          .map((item, i) =>
+            btn(
+              "brush" + i,
+              i >= 6 && i < 15 ? piece(i - 6) : item,
+              i === paint ? "red" : "",
+            ),
+          )
+          .join("") +
+        "</div>") +
+    (view && lot === p ? btn("rooms", "Edit rooms") : "") +
+    "</div>";
+  if (view) stepTo(67);
+}
+function stepTo(i: number) {
+  position = i;
+  const walker = hud.querySelector<HTMLElement>(".walker")!;
+  walker.style.left = (i % 8) * 12.5 + "%";
+  walker.style.top = (Math.floor(i / 8) * 100) / 9 + "%";
+}
+async function cell(i: number) {
+  const h = draft!.plan!;
+  if (editing === "tour") {
+    if (walking) return;
+    const path = route(h, position, i);
+    if (!path.length && position !== i) say("No clear path");
+    walking = true;
+    const current = hud.querySelector(".walker");
+    for (const next of path) {
+      if (!current?.isConnected) break;
+      stepTo(next);
+      await new Promise((r) => setTimeout(r, 140));
+    }
+    walking = false;
+    return;
+  }
+  if (i === 67 && paint >= 4 && paint !== 5 && paint !== 15) {
+    say("Keep the entrance clear");
+    return;
+  }
+  historyPlan.push(structuredClone(h));
+  if (historyPlan.length > 80) historyPlan.shift();
+  if (paint < 6) {
+    h.tiles[i] = paint;
+    if (paint >= 4) h.pieces[i] = 0;
+  } else if (paint === 15) {
+    if (h.pieces[i]) h.pieces[i] = 0;
+    else h.tiles[i] = 0;
+  } else if (h.tiles[i] < 4) h.pieces[i] = paint - 5;
+  else say("Choose a floor tile first");
+  houseScreen();
+}
+function openHouse(view = false) {
+  toast.innerText = "";
+  if (!scene.ready || !online) {
+    say("Connecting…");
+    return;
+  }
+  close();
+  if (!view) lot = p;
+  draft = structuredClone(saved(lot));
+  if (draft.house === 4) draft.house = 0;
+  draft.plan ??= newPlan();
+  editing = view ? "tour" : "outside";
+  frontPart = paint = 0;
+  historyPlan = [];
+  houseScreen();
+}
+
 function renderEditor() {
   if (!draft) return;
   const d = draft;
@@ -425,6 +572,7 @@ function draw() {
       ? '<div class="shortcuts">' +
         btn("Tasks", "Tasks") +
         btn("landscape", "Build") +
+        btn("architect", "House") +
         "</div>"
       : "") +
     "<header>" +
@@ -767,17 +915,19 @@ function scrub(i: number) {
   }
 }
 scene.onTap = (i) =>
-  editing
-    ? undefined
-    : i === -2
-      ? panel("Inbox")
-      : i === -3
-        ? lot === p
-          ? sync("stomp")
-          : say("Run before they see you!")
-        : i < 0
-          ? panel(lot === p ? "Yard" : "Pranks")
-          : scrub(i);
+  !editing && i === -1
+    ? openHouse(true)
+    : editing
+      ? undefined
+      : i === -2
+        ? panel("Inbox")
+        : i === -3
+          ? lot === p
+            ? sync("stomp")
+            : say("Run before they see you!")
+          : i < 0
+            ? panel(lot === p ? "Yard" : "Pranks")
+            : scrub(i);
 scene.status = (t) => {
   hud.querySelector("b")!.textContent = t;
 };
@@ -796,6 +946,39 @@ document.addEventListener("click", async (e) => {
   const [, a, num] = b.dataset.a!.match(/^(\D+)(\d*)$/)!,
     i = Number(num);
   switch (a) {
+    case "architect":
+      openHouse();
+      break;
+    case "rooms":
+    case "outside":
+    case "tour":
+      editing = a;
+      houseScreen();
+      break;
+    case "tierup":
+    case "tierdown":
+      draft!.house = (draft!.house + (a === "tierup" ? 1 : 3)) % 4;
+      houseScreen();
+      break;
+    case "part":
+      frontPart = i;
+      houseScreen();
+      break;
+    case "finish":
+      draft!.plan!.front[frontPart] = i;
+      houseScreen();
+      break;
+    case "brush":
+      paint = i;
+      houseScreen();
+      break;
+    case "cell":
+      cell(i);
+      break;
+    case "rewind":
+      if (historyPlan.length) draft!.plan = historyPlan.pop()!;
+      houseScreen();
+      break;
     case "Mail":
     case "Mailbox":
       panel("Inbox");
@@ -897,6 +1080,21 @@ document.addEventListener("click", async (e) => {
       break;
     case "save":
       if (!busy && draft) {
+        if (editing === "rooms" || editing === "outside") {
+          const plan = draft.plan!;
+          if (
+            plan.tiles.some(
+              (t, i) =>
+                i !== 67 &&
+                t !== 4 &&
+                !plan.pieces[i] &&
+                !route(plan, 67, i).length,
+            )
+          ) {
+            say("Add doorways so every room is reachable");
+            return;
+          }
+        }
         if (estimate(s.players[p], draft) > s.players[p].coins) {
           say("Short on coins • try Tasks");
           return;

@@ -537,3 +537,119 @@ textarea {
 .pieces button:last-child {
   font-size: 3.5cqw;
 }
+.architecture {
+  justify-content: center;
+  overflow: auto;
+  font-size: 4cqw;
+}
+.architecture .tabs {
+  align-items: center;
+  gap: 1cqw;
+}
+.architecture button {
+  padding: 0 1.4cqw;
+}
+.architecture .cats {
+  min-height: 0;
+  overflow: visible;
+}
+.preview {
+  background: linear-gradient(#68b7dd, #d6fafc 70%, #99c245 70%, #708f31);
+  border: 3px solid #512c2a;
+  border-radius: 8px;
+}
+.preview img {
+  width: min(78cqw, 38cqh);
+  height: auto;
+  margin: 0;
+}
+.floorplan {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  position: relative;
+  width: min(100%, 44cqh);
+  align-self: center;
+  border: 5px solid #512f30;
+  box-shadow: 0 4px #ac7148;
+}
+.floorplan .floor {
+  border: 0;
+  box-shadow: inset 0 0 0 1px #39221d15;
+  aspect-ratio: 1;
+  min-height: 0;
+  border-radius: 0;
+  width: 100%;
+  padding: 0;
+  background: repeating-linear-gradient(
+    #edb772 0 3px,
+    #cd8b50 4px 6px,
+    #a26542 7px 8px
+  );
+}
+.floorplan .f1 {
+  background: conic-gradient(
+      #bae5df 25%,
+      #faf1cd 0 50%,
+      #bae5df 0 75%,
+      #faf1cd 0
+    )
+    0 0/100% 100%;
+}
+.floorplan .f2,
+.floorplan .f3 {
+  background: #c64c67;
+  box-shadow: inset 0 0 0 2px #f7d07e;
+}
+.floorplan .f3 {
+  background: #427fad;
+}
+.floorplan .f4 {
+  background: linear-gradient(
+    #552c29 8%,
+    #ae6541 8% 30%,
+    #623438 30% 38%,
+    #985a43 38% 86%,
+    #533037 86%
+  );
+}
+.floorplan .f5 {
+  background: linear-gradient(90deg, #663535 15%, #fece89 15% 85%, #663535 85%);
+  border-top: 5px solid #613132;
+}
+.floorplan i,
+.palette i {
+  background: url(/rooms.png) 0 0/300% 300%;
+  width: 100%;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+}
+.palette {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1cqw;
+  font-size: 3.5cqw;
+}
+.palette button {
+  min-height: 5.4cqh;
+}
+.palette i {
+  width: min(10cqw, 5.4cqh);
+}
+.walker {
+  position: absolute;
+  width: 12.5%;
+  height: auto;
+  margin: 0;
+  transition:
+    top 0.14s linear,
+    left 0.14s linear;
+}
+.architecture .tabs button:first-child {
+  min-width: 38px;
+}
+.architecture {
+  justify-content: safe center;
+}
+.architecture .floorplan {
+  flex-shrink: 0;
+}

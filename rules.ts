@@ -182,6 +182,7 @@ export function play(
     me.design = {
       styled: true,
       look: design.look,
+      ...(design.plan ? { plan: design.plan } : {}),
       house: design.house,
       garden: design.garden,
     };
@@ -343,6 +344,7 @@ export const furniture = [
   "Fire pit",
 ];
 export type Design = {
+  plan?: Plan;
   styled?: boolean;
   house: number;
   look: number[];
@@ -362,6 +364,7 @@ export function valid(d: Design) {
   return (
     d &&
     int(d.house, homes.length) &&
+    (d.plan === undefined || validPlan(d.plan)) &&
     Array.isArray(d.look) &&
     d.look.length === Object.keys(features).length &&
     Object.values(features).every((a, i) => int(d.look[i], a.length)) &&
@@ -422,4 +425,25 @@ export function prepareLots(s: Save) {
     m.placed = [];
   }
   return s;
+}
+export type Plan = { front: number[]; tiles: number[]; pieces: number[] };
+export const newPlan = (): Plan => ({
+  front: [0, 0, 0, 0, 0, 0],
+  tiles: Array(72).fill(0),
+  pieces: Array(72).fill(0),
+});
+export function validPlan(h: Plan) {
+  const sequence = (a: number[], n: number, max: number) =>
+    Array.isArray(a) &&
+    a.length === n &&
+    a.every((x) => Number.isInteger(x) && x >= 0 && x <= max);
+  return (
+    !!h &&
+    sequence(h.front, 6, 3) &&
+    sequence(h.tiles, 72, 5) &&
+    sequence(h.pieces, 72, 9) &&
+    h.pieces[67] === 0 &&
+    h.tiles[67] !== 4 &&
+    h.tiles.every((v, i) => v < 4 || !h.pieces[i])
+  );
 }
