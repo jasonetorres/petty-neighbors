@@ -1,3 +1,4 @@
+import { estimate, owned, amount, prices, stages, jobs } from "./rules";
 import Phaser from "phaser";
 import "@fontsource/pixelify-sans/700.css";
 import "@fontsource/vt323";
@@ -64,7 +65,8 @@ let draft: Design | undefined,
   editing = "",
   undo: number[][][] = [];
 const saved = (id: number) => {
-  const d = s.players[id].design ?? defaults(id);
+  const d = structuredClone(s.players[id].design ?? defaults(id));
+  if (!s.players[id].built) d.house = 4;
   if (id || d.styled) return d;
   const look = [...d.look];
   look[2] = 7;
@@ -72,6 +74,123 @@ const saved = (id: number) => {
   if (look[1] === 6) look[1] = 1;
   return { ...d, look };
 };
+let letters = ["", ""],
+  jobStep = 0;
+const escapeText = (str: string) =>
+  str.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+function jobBoard() {
+  const j = s.players[p].job!;
+  const task = jobs[j.id];
+  const x = 12 + Math.random() * 76,
+    y = 47 + Math.random() * 21;
+  hud.innerHTML =
+    '<div class="score">' +
+    task.name +
+    " • " +
+    jobStep +
+    "/" +
+    task.count +
+    "<small>Tap the " +
+    ["grass", "egg", "hen"][j.id] +
+    " for " +
+    task.pay +
+    " coins total</small></div>" +
+    btn("cancel", "Quit", "quit") +
+    '<div class="target" style="left:' +
+    x +
+    "%;top:" +
+    y +
+    '%">' +
+    btn("gather", icon(task.icon), j.id === 2 ? "hen" : "") +
+    "</div>";
+}
+let move = "",
+  which = 0,
+  checks: number[] = [],
+  round = 0,
+  match = 0,
+  deadline = 0,
+  started = 0,
+  passed = 0;
+const costumes = ["frog", "gnome", "hen", "duck"];
+async function attempt(action: string, id: number) {
+  if (busy || editing) return;
+  const actor = p;
+  if (
+    !(await sync()) ||
+    p !== actor ||
+    (menu !== "Pranks" && menu !== "Bag") ||
+    editing
+  )
+    return;
+  toast.innerText = "";
+  const victim = s.players[1 - p];
+  if (action === "door" && (victim.fire || s.players[p].coins < 20)) {
+    say(victim.fire ? "Already on the doorstep" : "Need 20 coins");
+    return;
+  }
+  move = action;
+  which = id;
+  passed = 0;
+  checks = [
+    ...(victim.placed.includes(10) ? [1] : []),
+    ...(victim.camera ? [2] : []),
+  ];
+  close();
+  lot = 1 - p;
+  draw();
+  trial();
+}
+function trial() {
+  clearTimeout(trialTimer);
+  round = 0;
+  if (!checks.length) {
+    endEdit();
+    sync(move, which, passed);
+    return;
+  }
+  editing = "trial";
+  lastBeat = -1;
+  started = performance.now();
+  deadline = started + 8000;
+  trialTimer = window.setTimeout(() => judge(false), 8000);
+  if (checks[0] === 1) {
+    hud.innerHTML =
+      '<div class="studio duel"><h2>Alarm dance</h2><p>Tap on the beat when the star is in the green. Hit three beats!</p><div class="beat"><i></i></div>' +
+      btn("beat", "Dance 0/3", "red") +
+      "</div>";
+  } else disguise();
+}
+function disguise() {
+  match = Math.floor(Math.random() * 4);
+  hud.innerHTML =
+    '<div class="studio duel"><h2>Porch paparazzi</h2><p>Match three disguises in 8 seconds!</p>' +
+    icon(costumes[match]) +
+    '<div class="choices">' +
+    Phaser.Utils.Array.Shuffle([0, 1, 2, 3])
+      .map((j) => btn("mask" + j, icon(costumes[j])))
+      .join("") +
+    "</div><p>" +
+    round +
+    " / 3</p></div>";
+}
+function judge(ok: boolean) {
+  if (!ok || performance.now() > deadline) {
+    checks = [];
+    trial();
+    return;
+  }
+  if (++round === 3) {
+    passed += checks.shift()!;
+    trial();
+    return;
+  }
+  if (checks[0] === 2) disguise();
+  else hud.querySelector("button")!.innerText = "Dance " + round + "/3";
+}
+let lastBeat = -1,
+  trialTimer = 0;
+
 function remember() {
   localStorage.person = p;
   document.cookie =
@@ -124,11 +243,22 @@ function renderEditor() {
     homes[d.house] +
     "</span>" +
     btn("nextHouse", "&gt;") +
-    btn("save", "Save", "red") +
-    '</div><div class="tray"><div class="tools">' +
+    btn(
+      "save",
+      estimate(s.players[p], d) ? "Pay " + estimate(s.players[p], d) : "Save",
+      "red",
+    ) +
+    '</div><div class="tray"><small>' +
+    s.players[p].coins +
+    ' coins • Tap lawn to place</small><div class="tools">' +
     (tool === 9
       ? "Tap a piece to remove"
-      : furniture[tool] + " • Tap lawn to place") +
+      : furniture[tool] +
+        " • " +
+        (owned(s.players[p], tool) > amount(d, tool)
+          ? "Owned"
+          : prices[tool])) +
+    btn("clear", "Clear") +
     btn("undo", "Undo") +
     '</div><div class="pieces">' +
     [...furniture, "Erase"]
@@ -165,7 +295,7 @@ scene.place = (x, y) => {
     if (hit === -1) return;
     list.splice(hit, 1);
   } else {
-    if (y < 320 || y > 510) {
+    if (y < 150 || y > 510) {
       say("Tap the lawn above the fence");
       return;
     }
@@ -176,7 +306,7 @@ scene.place = (x, y) => {
     list.push([
       tool,
       Math.round(Math.max(21, Math.min(338, x))),
-      Math.round(Math.max(337, Math.min(485, y))),
+      Math.round(Math.max(170, Math.min(495, y))),
     ]);
   }
   undo.push(old);
@@ -210,18 +340,23 @@ async function sync(a = "", i = 0, v = 0) {
         a,
         i,
         v,
+        note: a === "send" ? letters[p] : undefined,
         design: a === "design" ? draft : undefined,
       }),
     });
     const data = await res.json();
     if (!data.s) throw Error();
-    if (!a && data.s.rev < s.rev) return;
+    if (!a && data.s.rev < s.rev) return true;
     const changed = data.s.rev > s.rev;
     if (changed || !online || a) {
       s = data.s;
       online = true;
       draw();
-      if (menu) panel(menu);
+      if (
+        menu &&
+        !(menu === "Inbox" && document.activeElement?.tagName === "TEXTAREA")
+      )
+        panel(menu);
     }
     if (data.msg) say(data.msg);
     return res.ok;
@@ -244,6 +379,17 @@ function draw() {
   scene.yard(s, p, lot);
   const tabs = ["Yard", "Bag", "Pranks", "Games", "Shop"];
   hud.innerHTML =
+    btn(
+      "Mail",
+      s.players[p].unread || s.players[p].stink ? icon("letter") : "",
+      "mailbox " + (s.players[p].unread ? "dot" : ""),
+    ) +
+    (home
+      ? '<div class="shortcuts">' +
+        btn("Tasks", "Tasks") +
+        btn("landscape", "Build") +
+        "</div>"
+      : "") +
     "<header>" +
     btn(
       "Profile",
@@ -299,6 +445,67 @@ function panel(key: string) {
   let body = "",
     title = key;
   switch (key) {
+    case "Tasks":
+      title = "Odd jobs";
+      body =
+        "<p>" +
+        m.coins +
+        " coins • Work as often as you like</p>" +
+        jobs
+          .map((j, i) =>
+            row(
+              j.icon,
+              j.name,
+              btn("work" + i, "Start"),
+              j.count + " targets • +" + j.pay + " coins",
+            ),
+          )
+          .join("") +
+        "<p>" +
+        ((m.built || 0) < 4
+          ? "Next up • " +
+            homes[m.built || 0] +
+            " for " +
+            stages[m.built || 0] +
+            " coins"
+          : "Fully upgraded!") +
+        "</p>" +
+        btn("landscape", "Build", "red");
+      break;
+    case "Inbox":
+      title = "Mailbox";
+      body =
+        (m.stink
+          ? row(
+              "poo",
+              "Special delivery!",
+              btn("scoop", "Scoop"),
+              "Smells like trouble",
+            )
+          : "") +
+        "<p>To " +
+        names[1 - p] +
+        '</p><textarea maxlength="240" placeholder="Leave a note…">' +
+        escapeText(letters[p]) +
+        '</textarea><div class="tabs">' +
+        btn("send0", "Send", "red") +
+        btn("send1", icon("poo") + " Send poo") +
+        "</div><small>Anyone with the invite can read these notes.</small>" +
+        (s.letters ?? [])
+          .map(
+            (l) =>
+              '<div class="note">' +
+              (l.poo ? icon("poo") : "") +
+              names[l.by] +
+              "<small>" +
+              new Date(l.at).toLocaleString() +
+              "</small><span>" +
+              escapeText(l.text) +
+              "</span></div>",
+          )
+          .join("");
+      break;
+
     case "Profile":
       body =
         btn("style", "Style character", "red") +
@@ -312,7 +519,7 @@ function panel(key: string) {
         names[1 - p] +
         ". Anyone with it can play either side.</p>" +
         btn("share", "Invite " + names[1 - p]) +
-        "<p>Tap the lawn to walk, the house to manage your yard, or the mailbox for news.</p>" +
+        "<p>Tap the lawn to walk, the house to manage your yard, or the mailbox for notes.</p>" +
         btn("Rewards", "Achievements") +
         "<p>On iPhone, open in Safari and choose Share → Add to Home Screen. Keep your private link to restore this yard.</p>" +
         btn("backup", "My link") +
@@ -347,9 +554,17 @@ function panel(key: string) {
       title = names[p] + "'s Yard";
       body =
         '<div class="tabs">' +
-        btn("landscape", "Design yard", "red") +
+        btn("landscape", "Build", "red") +
+        btn("Tasks", "Tasks") +
         btn("style", "Stylist") +
         "</div><p>Tap a mess to scrub it clean. Security triggers once per purchase.</p>" +
+        row(
+          "camera",
+          "Porch camera",
+          m.camera ? "Armed" : btn("camera", "60 coins"),
+          "Disguise challenge",
+        ) +
+        (m.fire ? row("sack", "Flaming poo", btn("stomp", "Stomp")) : "") +
         m.mess
           .map((i) => row(objects[i], all[i], btn("clean" + i, "Clean")))
           .join("") +
@@ -420,6 +635,18 @@ function panel(key: string) {
           .join("") || "<p>Your bag is empty.</p>" + btn("Shop", "Browse shop");
       if (key === "Pranks")
         body =
+          row(
+            "sack",
+            "Flaming poo",
+            btn("door", "20 coins"),
+            "Leave it on the doorstep",
+          ) +
+          row(
+            "poo",
+            "Dog delivery",
+            btn("Mail", "Send"),
+            "Straight to the mailbox",
+          ) +
           "<p>Buy supplies, then use them at " +
           names[1 - p] +
           "&rsquo;s yard.</p>" +
@@ -483,6 +710,9 @@ function panel(key: string) {
     body +
     "</div></div>";
 }
+modal.addEventListener("input", (e) => {
+  if (e.target instanceof HTMLTextAreaElement) letters[p] = e.target.value;
+});
 function scrub(i: number) {
   if (lot !== p) {
     say("Only the owner can clean up");
@@ -500,11 +730,17 @@ function scrub(i: number) {
   }
 }
 scene.onTap = (i) =>
-  i === -2
-    ? panel("Gazette")
-    : i < 0
-      ? panel(lot === p ? "Yard" : "Pranks")
-      : scrub(i);
+  editing
+    ? undefined
+    : i === -2
+      ? panel("Inbox")
+      : i === -3
+        ? lot === p
+          ? sync("stomp")
+          : say("Run before they see you!")
+        : i < 0
+          ? panel(lot === p ? "Yard" : "Pranks")
+          : scrub(i);
 scene.status = (t) => {
   hud.querySelector("b")!.textContent = t;
 };
@@ -523,6 +759,69 @@ document.addEventListener("click", async (e) => {
   const [, a, num] = b.dataset.a!.match(/^(\D+)(\d*)$/)!,
     i = Number(num);
   switch (a) {
+    case "Mail":
+    case "Mailbox":
+      panel("Inbox");
+      if (s.players[p].unread) sync("read");
+      break;
+    case "send":
+      if (!letters[p].trim() && !i) {
+        say("Write a note first");
+        return;
+      }
+      if (i && s.players[1 - p].stink) {
+        say("They still have the last one!");
+        return;
+      }
+      if (await sync("send", i)) {
+        letters[p] = "";
+        panel("Inbox");
+      }
+      break;
+    case "scoop":
+    case "camera":
+    case "stomp":
+      sync(a);
+      break;
+    case "door":
+      attempt(a, 0);
+      break;
+    case "beat": {
+      const cycle = (performance.now() - started) / 1200;
+      if (Math.floor(cycle) === lastBeat) return;
+      lastBeat = Math.floor(cycle);
+      judge(Math.abs((cycle % 1) - 0.5) < 0.19);
+      break;
+    }
+    case "mask":
+      judge(i === match);
+      break;
+    case "work":
+      if (await sync("work", i)) {
+        close();
+        lot = p;
+        draw();
+        editing = "job";
+        jobStep = 0;
+        toast.innerText = "";
+        jobBoard();
+      }
+      break;
+    case "gather": {
+      const j = s.players[p].job!;
+      if (++jobStep >= jobs[j.id].count) {
+        endEdit();
+        await sync("collect", j.id, j.ref);
+        panel("Tasks");
+      } else jobBoard();
+      break;
+    }
+    case "clear":
+      undo.push(draft!.garden);
+      draft!.garden = [];
+      renderEditor();
+      break;
+
     case "restore": {
       const link = prompt("Paste your private neighborhood link");
       const hash = link?.match(/#([a-f0-9]{32}-[01])$/)?.[1];
@@ -560,6 +859,10 @@ document.addEventListener("click", async (e) => {
       break;
     case "save":
       if (!busy && draft) {
+        if (estimate(s.players[p], draft) > s.players[p].coins) {
+          say("Short on coins • try Tasks");
+          return;
+        }
         const ok = await sync("design");
         if (ok) endEdit();
       }
@@ -591,7 +894,7 @@ document.addEventListener("click", async (e) => {
       break;
     case "prevHouse":
     case "nextHouse":
-      draft!.house = (draft!.house + (a === "nextHouse" ? 1 : 3)) % 4;
+      draft!.house = (draft!.house + (a === "nextHouse" ? 1 : 4)) % 5;
       renderEditor();
       break;
 
@@ -635,10 +938,7 @@ document.addEventListener("click", async (e) => {
       scrub(i);
       break;
     case "prank":
-      lot = 1 - p;
-      close();
-      draw();
-      sync(a, i);
+      attempt(a, i);
       break;
     case "toggle":
       lot = p;

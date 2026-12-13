@@ -24,6 +24,14 @@ const ink: Record<string, string> = {
 const frames: Record<string, string> = {
   Dad: "....kkkkkk/...kuuaauuk/..kuuuuunnnk/..knnnkkkkkkk/..khhhbbbbhk/..khhpppppsk/.kshpkpppkpk/.ksspkpppkpk/..khsspppshk/..khhhhhhhhk/...khhwwhhk/..kuukhhkuuk/.kauuuwwuuuuk/.knuuuuuuyunk/.ksknuuuuuksk/.kpknyyyynkpk/..kkzzzzzzkk/...knnnknnk/...khhk.khhk/..kkkkk.kkkk",
   Mady: "...kkk..kkk/..krfrkkfrdk/..kdrbbbbbdk/.khhbossbbbhk/.khbbbbbssbhk/.khbhpppbbbhk/.khspkpppkphk/.khppkpppkphk/.khfspprpsfhk/.khhkspppskhk/.khfrksskrfhk/.kkrrrwwrrrkk/..kskrrrrksk/..kpkfrfrkpk/..kkfffffrkk/...krrrrrdk/..kddddddddk/...kwsk.kswk/...krdk.kdrk/...kkkk.kkkk",
+  camera:
+    "...kkkkk/..kczcczk/.kkkkkkkkkk/kcczzzzcczk/kczkaakzcrk/kczkuukzc zk/kzzkkkkzzzk/.kkkkkkkkk/....kzk/....kkk",
+  poo: ".....kk/....kbk/...kbbhk/..kbsbhhk/...khbbhk/..ksbbbhhk/.khhhhhhkk/.kbsbbbbhhk/kbbbbbbbhhhk/khhhhhhhhhhk/.kkkkkkkkkk",
+  sack: "..kk..kk/..kbkkbk/...kbbk/..kddddk/..ksppbk/.ksspssbk/.ksbhhbbk/ksssbhssbk/kssbbhbsbk/kbbhhhbbbk/khhhhhhhhk/.kkkkkkkk",
+  blaze:
+    "......r/.....rr/....ror/.r..roor..r/.rrrooyror/.rooooyoor/rooyyyyyoor/royywwyyyor/roywwwwyyor/.oywwwwyo/...oyyyo",
+  letter:
+    "kkkkkkkkkkkk/kwpwwwwwwpwk/kwwpwwwwpwwk/kwpwpwwpwpwk/kwwwwrrwwwwk/kwwwrddrwwwk/kpppprrppppk/kkkkkkkkkkkk",
   coin: "...kkkkk/..kywwyyk/.kyyoooyyk/kpyoywyoyok/kwyoyyyoyok/kyyoyyyoyok/koyoyyyoyok/koyyoooyyok/.koyyyyyok/..koooook/...kkkkk",
   news: "..kkkkkkkkk/..kwwwwwwwk/kkkhhhhhhpk/kckwwwwwwpk/kckuuwwhhpk/kckunwwwwpk/kckwwhhhhpk/kckwwwwwwpk/.kccccccck/..kkkkkkk",
   Bag: "....kkkk/...khyyhk/..kkkkkkkk/.kbsooooobk/.kooyyyyook/.kobhbbhbbk/kkbhyyyyhbkk/kokooooookok/kbkhyppyhkbk/khkhykkohkhk/kkkhbbbbhkkk/..kkkkkkkk",
@@ -60,7 +68,7 @@ const frames: Record<string, string> = {
 };
 export const icons: Record<string, string> = {};
 export const atlas = document.createElement("canvas");
-atlas.width = 24 * 40;
+atlas.width = 24 * 50;
 atlas.height = 24;
 export const index: Record<string, number> = {};
 const ctx = atlas.getContext("2d")!;

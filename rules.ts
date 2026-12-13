@@ -32,7 +32,14 @@ export const cost = (i: number) =>
   i < 10 ? 10 + i * 10 : [45, 70, 35, 45, 55, 65, 85, 100][i - 10];
 const player = () => ({
   design: undefined as Design | undefined,
-  coins: 250,
+  coins: 100,
+  camera: false,
+  unread: false,
+  stink: false,
+  fire: 0,
+  built: 0,
+  stock: undefined as number[] | undefined,
+  job: undefined as { id: number; ref: number } | undefined,
   xp: 0,
   daily: "",
   bag: Array(18).fill(0) as number[],
@@ -45,6 +52,13 @@ const player = () => ({
 });
 export const fresh = () => ({
   players: [player(), player()],
+  letters: [] as {
+    by: number;
+    text: string;
+    poo: boolean;
+    id: number;
+    at: number;
+  }[],
   news: [] as string[],
   duels: games.map(() => null as null | { by: number; score: number }),
   rev: 0,
@@ -57,6 +71,7 @@ export function play(
   i: number,
   v: number,
   design?: Design,
+  note?: string,
 ) {
   const me = s.players[p],
     other = s.players[1 - p],
@@ -68,7 +83,102 @@ export function play(
   if (!me || !Number.isInteger(i) || i < 0 || i >= 18)
     throw Error("Invalid move");
   let msg = "Done!";
-  if (a === "design" && design && valid(design)) {
+  function defense() {
+    const alarm = other.placed.includes(10);
+    if (alarm) {
+      other.placed.splice(other.placed.indexOf(10), 1);
+      if (!(v & 1)) return 10;
+    }
+    if (other.camera) {
+      other.camera = false;
+      if (!(v & 2)) return 12;
+    }
+    return other.placed.includes(11) ? 11 : 0;
+  }
+  if (a === "camera" && !me.camera && me.coins >= 60) {
+    me.coins -= 60;
+    me.camera = true;
+    msg = "Camera armed!";
+  } else if (
+    a === "send" &&
+    typeof note === "string" &&
+    note.length <= 240 &&
+    (note.trim() || i === 1) &&
+    i <= 1
+  ) {
+    if (i && other.stink) throw Error("Already delivered");
+    s.letters ??= [];
+    s.letters.unshift({
+      by: p,
+      text: note.trim(),
+      poo: !!i,
+      id: s.rev + 1,
+      at: Date.now(),
+    });
+    s.letters.length = Math.min(40, s.letters.length);
+    other.unread = true;
+    if (i) {
+      other.stink = true;
+      report(
+        "Special delivery! " +
+          names[1 - p] +
+          " gets a parcel with no return address. Postal workers demand hazard pay.",
+      );
+    }
+    msg = "Delivered to " + names[1 - p];
+  } else if (a === "read") {
+    me.unread = false;
+    msg = "";
+  } else if (a === "scoop" && me.stink) {
+    me.stink = false;
+    me.coins += 5;
+    msg = "Mail smells normal again! +5 coins";
+  } else if (a === "door" && !other.fire && me.coins >= 20) {
+    const trap = defense();
+    const target = trap === 11 ? me : other;
+    if (target.fire) throw Error("Already pranked");
+    me.coins -= 20;
+    if (trap === 11) other.placed.splice(other.placed.indexOf(trap), 1);
+    if (trap === 12)
+      msg =
+        names[p] +
+        " caught on camera carrying poo. Career in politics uncertain.";
+    else if (trap === 10)
+      msg = "Alarm saves the porch. One very nervous dog detained.";
+    else {
+      target.fire = 3;
+      if (!trap) me.hits++;
+      msg =
+        trap === 11
+          ? "Return to sender! " +
+            names[p] +
+            " gets their own flaming poo back."
+          : names[1 - p] +
+            " gets a flaming bag of poo. Local dog requests a lawyer.";
+    }
+    report(msg);
+  } else if (a === "stomp" && me.fire) {
+    me.fire--;
+    if (!me.fire) {
+      me.clean++;
+      me.coins += 10;
+      msg = "Shoes ruined. +10 coins";
+    } else msg = me.fire === 1 ? "One last tap to scoop!" : "Stomp again!";
+  } else if (a === "work" && jobs[i]) {
+    me.job = { id: i, ref: s.rev + 1 };
+    msg = "";
+  } else if (a === "collect" && me.job && me.job.id === i && me.job.ref === v) {
+    me.job = undefined;
+    me.coins += jobs[i].pay;
+    me.xp += 10;
+    msg = jobs[i].name + " • +" + jobs[i].pay + " coins";
+  } else if (a === "design" && design && valid(design)) {
+    const bill = estimate(me, design);
+    if (bill > me.coins) throw Error("Need more coins");
+    me.coins -= bill;
+    me.stock = prices.map((_, i) => Math.max(owned(me, i), amount(design, i)));
+    me.built = Math.max(level(me), design.house === 4 ? 0 : design.house + 1);
+
     me.design = {
       styled: true,
       look: design.look,
@@ -99,13 +209,15 @@ export function play(
       msg = "Installed!";
     } else throw Error("Visit the shop first");
   } else if (a === "prank" && i < 10 && me.bag[i] && !other.mess.includes(i)) {
-    const trap = other.placed.find((k) => k < 12);
+    const trap = defense();
     if (trap === 11 && me.mess.includes(i))
       throw Error("Clean your yard first");
     me.bag[i]--;
     me.xp += 10 + i * 2;
-    if (trap) other.placed.splice(other.placed.indexOf(trap), 1);
-    if (trap === 10)
+    if (trap === 11) other.placed.splice(other.placed.indexOf(trap), 1);
+    if (trap === 12)
+      msg = names[p] + " caught on camera! Worst disguise of the year.";
+    else if (trap === 10)
       msg = "Alarm foils " + names[p] + "! Local squirrels plead innocence.";
     else {
       (trap ? me : other).mess.push(i);
@@ -209,7 +321,7 @@ export const features: Record<string, string[]> = {
   "Shoe color": colors,
   Extra: ["None", "Scarf", "Gold chain", "Satchel"],
 };
-export const homes = ["Apple Hill", "Cherry Lane", "Rosewood", "Moonlight"];
+export const homes = ["Cabin", "Cottage", "Tudor", "Mansion", "Empty lot"];
 export const furniture = [
   "Roses",
   "Bench",
@@ -229,7 +341,7 @@ export type Design = {
 };
 export const defaults = (p: number): Design => ({
   styled: true,
-  house: p,
+  house: 4,
   look: p
     ? [0, 3, 0, 2, 1, 0, 4, 0, 0, 1, 2, 1, 0, 1, 0]
     : [1, 1, 7, 0, 0, 0, 2, 0, 1, 0, 0, 5, 1, 5, 0],
@@ -253,8 +365,50 @@ export function valid(d: Design) {
         int(q[0], 9) &&
         int(q[1], 339) &&
         q[1] >= 21 &&
-        int(q[2], 486) &&
-        q[2] >= 337,
+        int(q[2], 496) &&
+        q[2] >= 170,
     )
   );
+}
+export const prices = [15, 35, 65, 55, 40, 25, 60, 45, 50];
+export const stages = [150, 275, 450, 700];
+export const jobs = [
+  { name: "Pull weeds", icon: "grass", count: 6, pay: 35 },
+  { name: "Gather eggs", icon: "egg", count: 9, pay: 55 },
+  { name: "Catch loose hens", icon: "hen", count: 12, pay: 80 },
+];
+type Owner = Save["players"][number];
+export const level = (m: Owner) => m.built ?? 0;
+export const amount = (d: Design | undefined, i: number) =>
+  d?.garden.filter(([id]) => id === i).length ?? 0;
+export const owned = (m: Owner, i: number) =>
+  m.stock?.[i] ?? amount(m.design, i);
+export function estimate(m: Owner, d: Design) {
+  const build =
+    d.house === 4
+      ? 0
+      : stages.slice(level(m), d.house + 1).reduce((a, b) => a + b, 0);
+  return (
+    build +
+    prices.reduce(
+      (sum, cost, i) => sum + cost * Math.max(0, amount(d, i) - owned(m, i)),
+      0,
+    )
+  );
+}
+
+// Upgrade old neighborhoods on read. The next successful move persists the change.
+export function prepareLots(s: Save) {
+  for (const m of s.players) {
+    if (m.built !== undefined) continue;
+    m.built = 0;
+    m.stock = prices.map((_, i) => amount(m.design, i));
+    if (m.design) {
+      m.design.house = 4;
+      m.design.garden = [];
+    }
+    for (const id of m.placed) m.bag[id]++;
+    m.placed = [];
+  }
+  return s;
 }

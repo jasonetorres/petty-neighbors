@@ -395,3 +395,127 @@ output:not(:empty) {
     min-height: 34px;
   }
 }
+.shortcuts {
+  position: absolute;
+  right: 3%;
+  top: 17%;
+  display: grid;
+  gap: 6px;
+  font-size: 4.4cqw;
+}
+.mailbox,
+.target button {
+  position: absolute;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  min-width: 13cqw;
+}
+.mailbox {
+  left: 58%;
+  top: 68%;
+  height: 10%;
+}
+.mailbox img {
+  position: absolute;
+  top: -18px;
+}
+.target {
+  position: absolute;
+}
+.target button {
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 2px 2px #4324);
+}
+.target img {
+  width: 26cqw;
+  height: 26cqw;
+  filter: drop-shadow(0 0 3px white);
+}
+.hen {
+  animation: hop 0.65s infinite alternate;
+}
+@keyframes hop {
+  to {
+    margin-left: 22px;
+    margin-top: -17px;
+  }
+}
+.score small {
+  color: #ffe4a7;
+}
+textarea {
+  width: 100%;
+  height: 12cqh;
+  border: 2px solid #693538;
+  border-radius: 6px;
+  background: #fff7da;
+  padding: 8px;
+  font: 22px VT323;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.note {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  padding: 10px;
+  border-top: 2px dashed #b97949;
+  margin-top: 10px;
+}
+.note span {
+  font: 23px VT323;
+}
+.duel {
+  top: 21%;
+  bottom: auto;
+  padding: 5cqw;
+}
+.duel img {
+  width: 20cqw;
+  height: 20cqw;
+  margin: auto;
+}
+.duel button img {
+  width: 16cqw;
+  height: 16cqw;
+}
+.beat {
+  height: 26px;
+  background: linear-gradient(90deg, #c96543 32%, #7fc84d 32% 68%, #c96543 68%);
+  margin: 15px 0;
+  border-radius: 8px;
+}
+.beat i {
+  display: block;
+  position: relative;
+  height: 26px;
+  width: 24px;
+  transform: translateX(-50%);
+  background: gold;
+  clip-path: polygon(
+    50% 0,
+    62% 33%,
+    100% 36%,
+    72% 60%,
+    82% 100%,
+    50% 77%,
+    18% 100%,
+    28% 60%,
+    0 36%,
+    38% 33%
+  );
+  animation: pulse 1.2s linear infinite;
+}
+@keyframes pulse {
+  from {
+    left: 0;
+  }
+  to {
+    left: 100%;
+  }
+}
+.tray .tools,
+.designBar {
+  font-size: 4cqw;
+}

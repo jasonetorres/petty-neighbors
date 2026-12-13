@@ -10,11 +10,19 @@ const app = await createServer({
           let body = "";
           req.on("data", (c) => (body += c));
           req.on("end", () => {
-            const { room, p, a, i, v, design } = JSON.parse(body),
+            const { room, p, a, i, v, design, note } = JSON.parse(body),
               s = (rooms[room] ??= fresh());
-            res.end(
-              JSON.stringify({ s, msg: a ? play(s, p, a, i, v, design) : "" }),
-            );
+            try {
+              res.end(
+                JSON.stringify({
+                  s,
+                  msg: a ? play(s, p, a, i, v, design, note) : "",
+                }),
+              );
+            } catch {
+              res.statusCode = 409;
+              res.end(JSON.stringify({ s, msg: "Unavailable" }));
+            }
           });
         });
       },

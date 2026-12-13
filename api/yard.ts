@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { get, put } from "@vercel/blob";
-import { fresh, play } from "../rules.js";
+import { fresh, play, prepareLots } from "../rules.js";
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Cache-Control", "private, no-store");
-  const { room, p, a, i, v, design } = req.body || {};
+  const { room, p, a, i, v, design, note } = req.body || {};
   if (
     req.method !== "POST" ||
     typeof room !== "string" ||
@@ -16,12 +16,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const blob = await get(file, { access: "private", useCache: false });
     const s =
       blob?.statusCode === 200
-        ? await new Response(blob.stream).json()
+        ? prepareLots(await new Response(blob.stream).json())
         : fresh();
     if (!a) return res.json({ s });
     let msg;
     try {
-      msg = play(s, p, a, i, v, design);
+      msg = play(s, p, a, i, v, design, note);
     } catch {
       return res
         .status(409)

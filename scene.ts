@@ -4,6 +4,8 @@ import { atlas, index, objects } from "./art";
 import { names, Save, Design, defaults } from "./rules";
 type Sprite = Phaser.GameObjects.Sprite;
 export class Block extends Phaser.Scene {
+  burning = false;
+  hasHouse = false;
   ready = false;
   loaded = () => {};
   mode = -1;
@@ -27,16 +29,18 @@ export class Block extends Phaser.Scene {
   placeMode = false;
   place = (_x: number, _y: number) => {};
   preload() {
-    this.load.image("2", "/rose.webp");
-    this.load.image("3", "/moon.webp");
+    this.load.image("lot", "/lot.webp");
+    this.load.spritesheet("homes", "/houses.png", {
+      frameWidth: 384,
+      frameHeight: 384,
+    });
+
     this.load.spritesheet("garden", "/garden.png", {
       frameWidth: 192,
       frameHeight: 192,
     });
     this.load.image("field", "/field.png");
     this.load.image("road", "/road.png");
-    this.load.image("0", "/apple.webp");
-    this.load.image("1", "/cherry.webp");
   }
   create() {
     this.textures.addSpriteSheet("sheet", atlas as any, {
@@ -53,7 +57,12 @@ export class Block extends Phaser.Scene {
       this.placeMode ? this.place(p.x, p.y) : this.touch(p.x, p.y),
     );
     this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
-      if (!this.placeMode && p.isDown && this.mode <= 1) this.touch(p.x, p.y);
+      if (
+        !this.placeMode &&
+        p.isDown &&
+        (this.mode === 0 || this.mode === 1 || (this.mode === -1 && p.y > 350))
+      )
+        this.touch(p.x, p.y);
     });
   }
   icon(key: string, x: number, y: number, size = 60) {
@@ -77,7 +86,17 @@ export class Block extends Phaser.Scene {
     this.reset();
     this.person = p;
     const d = preview ?? s.players[lot].design ?? defaults(lot);
-    this.add.image(180, 360, String(d.house)).setDisplaySize(360, 720);
+    this.add.image(180, 360, "lot").setDisplaySize(360, 720);
+    const house = preview ? d.house : s.players[lot].built ? d.house : 4;
+    this.hasHouse = house !== 4;
+    if (this.hasHouse) {
+      const size = [148, 189, 216, 240][house];
+      this.add.ellipse(180, 294, size * 0.82, 24, 0x402836, 0.24);
+      this.add
+        .image(180, 306, "homes", house)
+        .setOrigin(0.5, 0.91)
+        .setDisplaySize(size, size);
+    }
     for (const [id, x, y] of [...d.garden].sort((a, b) => a[2] - b[2])) {
       const size = [46, 70, 62, 86, 54, 64, 62, 55, 72][id];
       this.add.ellipse(x, y + size * 0.34, size * 0.7, 10, 0x391739, 0.28);
@@ -85,6 +104,23 @@ export class Block extends Phaser.Scene {
     }
     if (preview) return;
     const owner = s.players[lot];
+    this.burning = !!owner.fire;
+    if (owner.camera) this.icon("camera", 255, 275, 65);
+    if (owner.fire) {
+      this.icon(owner.fire === 1 ? "poo" : "sack", 180, 323, 76);
+      if (owner.fire > 1) {
+        const flame = this.icon("blaze", 180, 298, 72);
+        this.tweens.add({
+          targets: flame,
+          y: 291,
+          angle: 9,
+          scaleY: 3.7,
+          duration: 155,
+          yoyo: true,
+          repeat: -1,
+        });
+      }
+    }
     const slots = [
       [225, 295],
       [105, 465],
@@ -166,6 +202,10 @@ export class Block extends Phaser.Scene {
     const d = (obj: Sprite) => Math.hypot(obj.x - x, obj.y - y);
     switch (this.mode) {
       case -1: {
+        if (this.burning && Math.abs(x - 180) < 29 && y > 270 && y < 349) {
+          this.onTap(-3);
+          return;
+        }
         const hit = this.fx.find((o) => d(o) < 23);
         if (hit) {
           this.onTap(hit.getData("id"));
@@ -175,14 +215,14 @@ export class Block extends Phaser.Scene {
           this.onTap(-2);
           return;
         }
-        if (y > 199 && y < 343) {
+        if (this.hasHouse && y > 130 && y < 315 && x > 75 && x < 285) {
           this.onTap(-1);
           return;
         }
-        if (y > 330 && y < 520)
+        if (y > 145 && y < 530)
           this.target = {
-            x: Phaser.Math.Clamp(x, 65, 279),
-            y: Phaser.Math.Clamp(y, 362, 462),
+            x: Phaser.Math.Clamp(x, 24, 336),
+            y: Phaser.Math.Clamp(y, this.hasHouse ? 324 : 155, 497),
           };
         break;
       }

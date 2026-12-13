@@ -18,7 +18,11 @@ const phone = async (width, height, hash = "") => {
 const dad = await phone(390, 844);
 const snap = async (page, n) => page.screenshot({ path: "/tmp/" + n + ".png" });
 await snap(dad, "home");
-const tap = (page, a) => page.locator('[data-a="' + a + '"]').tap();
+const tap = (page, a) =>
+  page
+    .locator('[data-a="' + a + '"]')
+    .last()
+    .tap();
 import assert from "node:assert/strict";
 await tap(dad, "Profile");
 await tap(dad, "style");
@@ -36,9 +40,14 @@ for (const [i, j] of [
 }
 await snap(dad, "stylist");
 await tap(dad, "save");
+for (let n = 0; n < 3; n++) {
+  await tap(dad, "Tasks");
+  await tap(dad, "work2");
+  for (let j = 0; j < 12; j++) await tap(dad, "gather");
+  await tap(dad, "close");
+}
 await tap(dad, "Yard");
 await tap(dad, "landscape");
-await tap(dad, "nextHouse");
 await tap(dad, "nextHouse");
 for (const [i, x, y] of [
   [3, 92, 425],

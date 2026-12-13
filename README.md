@@ -2,7 +2,7 @@
 
 Open the profile portrait to invite a second player. Both devices share a private neighborhood via an unguessable link. Keep it safe, as both players can switch sides. The last neighborhood used on a device opens automatically. The old prototype's local pn3 saves are separate.
 
-Tap the lawn to walk, the house to manage decor, and the mailbox for The Petty Post. Use Bag to deploy upgrades. Pranks cost coins and leave a mess until the owner taps it repeatedly. Play a timed game to post a challenge. The other player's next round settles it. Scores are trusted between family members. The daily reset uses UTC.
+Tap the lawn to walk, the house to manage decor, and the mailbox for private neighborhood notes. Use Bag to deploy upgrades. Pranks cost coins and leave a mess until the owner taps it repeatedly. Play a timed game to post a challenge. The other player's next round settles it. Scores are trusted between family members. The daily reset uses UTC.
 
 Use Node 24 or later and npm ci. npm run dev starts Vite with an in-memory save for local play only. npm test runs rule checks. With Chromium at /usr/bin/chromium and the dev server running, node phone.mjs exercises two isolated phone sessions and saves captures to /tmp. Run npx tsc and npm run build before deployment.
 
@@ -10,6 +10,6 @@ Production uses the Vercel function in api/yard.ts with a connected private Blob
 
 ## Personalization and iOS
 
-Use Yard → Design yard to select a property, place up to 16 pieces, erase or undo, then save. The Stylist is under Yard and the player portrait. Visitors see the saved owner on the porch. Both editors are free. Run node personalize.mjs against the local server for an automated two-phone check.
+Use Build to select a property, place up to 16 pieces, erase or undo, then save. The Stylist is under Yard and the player portrait. Visitors see the saved owner on the porch. Styling is free. Jobs pay coins for house upgrades and landscaping. Removed pieces stay in storage. Run node lots.mjs to test chores, mail, pranks and the camera. Run node personalize.mjs against the local server for an automated two-phone check.
 
 In Safari use Share → Add to Home Screen and enable Open as Web App if available. The installed game requires internet. Save Profile → My link privately before installing. If the standalone app opens a new neighborhood, use Profile → Restore to paste the link.
