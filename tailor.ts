@@ -18,6 +18,7 @@ const hair = [
   "c7bfd3",
   "ec679c",
   "5259b5",
+  "45251c",
 ];
 const skin = ["ffdbb4", "ffbf80", "e49d69", "bb724c", "925038", "683934"];
 export function tailor(p: number, look: number[], preview = false) {
@@ -174,14 +175,18 @@ export function tailor(p: number, look: number[], preview = false) {
       }
     }
     rect(31, 27, 2, 1, shade(s, -45));
-    if (face === 2) {
-      ell(29, 30, 3, 1, h);
-      ell(35, 30, 3, 1, h);
-    }
     rect(30, 31, 5, 2, k);
     rect(29, 30, 1, 1, k);
     rect(35, 30, 1, 1, k);
     rect(31, 31, 3, 1, w);
+    if (face === 2) {
+      for (const side of [-1, 1]) {
+        ell(32 + side * 4, 30, 4, 2, shade(h, -14));
+        ell(32 + side * 3, 29, 3, 1, h);
+        rect(31 + side * 8, 30, 2, 3, h);
+        rect(31 + side * 4, 29, 2, 1, shade(h, 22));
+      }
+    }
     if (cut !== 6) {
       for (const x of [19, 45]) {
         round(x, 17, 2, cut === 3 ? 8 : 5, h);

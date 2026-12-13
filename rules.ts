@@ -70,6 +70,7 @@ export function play(
   let msg = "Done!";
   if (a === "design" && design && valid(design)) {
     me.design = {
+      styled: true,
       look: design.look,
       house: design.house,
       garden: design.garden,
@@ -193,6 +194,7 @@ export const features: Record<string, string[]> = {
     "Silver",
     "Pink",
     "Blue",
+    "Dark brown",
   ],
   Headwear: ["None", "Cap", "Bow", "Beanie", "Crown", "Sun hat"],
   "Hat color": colors,
@@ -219,12 +221,18 @@ export const furniture = [
   "Kennel",
   "Picnic",
 ];
-export type Design = { house: number; look: number[]; garden: number[][] };
+export type Design = {
+  styled?: boolean;
+  house: number;
+  look: number[];
+  garden: number[][];
+};
 export const defaults = (p: number): Design => ({
+  styled: true,
   house: p,
   look: p
     ? [0, 3, 0, 2, 1, 0, 4, 0, 0, 1, 2, 1, 0, 1, 0]
-    : [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 5, 1, 5, 0],
+    : [1, 1, 7, 0, 0, 0, 2, 0, 1, 0, 0, 5, 1, 5, 0],
   garden: [],
 });
 export function valid(d: Design) {

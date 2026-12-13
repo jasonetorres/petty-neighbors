@@ -63,7 +63,15 @@ let draft: Design | undefined,
   category = 0,
   editing = "",
   undo: number[][][] = [];
-const saved = (id: number) => s.players[id].design ?? defaults(id);
+const saved = (id: number) => {
+  const d = s.players[id].design ?? defaults(id);
+  if (id || d.styled) return d;
+  const look = [...d.look];
+  look[2] = 7;
+  look[6] = 2;
+  if (look[1] === 6) look[1] = 1;
+  return { ...d, look };
+};
 function remember() {
   localStorage.person = p;
   document.cookie =
