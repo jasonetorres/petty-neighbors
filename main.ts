@@ -5,6 +5,8 @@ import "./style.css";
 import { icons, objects } from "./art";
 import { Block } from "./scene";
 import { names, tricks, items, games, cost, fresh, Save } from "./rules";
+import { type Design, defaults, homes, features, furniture } from "./rules";
+import { tailor } from "./tailor";
 const scene = new Block();
 new Phaser.Game({
   type: Phaser.CANVAS,
@@ -19,17 +21,20 @@ new Phaser.Game({
 const hud = document.querySelector("section")!,
   modal = document.querySelector("aside")!,
   toast = document.querySelector("output")!;
+const cookie = document.cookie.match(
+  /(?:^|; )petty=([a-f0-9]{32})-([01])(?:;|$)/,
+);
 const invite = location.hash.slice(1).split("-");
 const joined = /^[a-f0-9]{32}$/.test(invite[0]);
 const room = joined
   ? invite[0]
-  : localStorage.room || crypto.randomUUID().replaceAll("-", "");
+  : localStorage.room || cookie?.[1] || crypto.randomUUID().replaceAll("-", "");
 localStorage.room = room;
 let p = joined
     ? Number(invite[1] === "1")
-    : Number(localStorage.person === "1"),
+    : Number((localStorage.person ?? cookie?.[2]) === "1"),
   lot = p;
-localStorage.person = p;
+remember();
 if (joined) history.replaceState(null, "", "/");
 let s: Save = fresh(),
   busy = false,
@@ -53,6 +58,129 @@ const row = (k: string, title: string, action: string, desc = "") =>
   "</small></div>" +
   action +
   "</article>";
+let draft: Design | undefined,
+  tool = 0,
+  category = 0,
+  editing = "",
+  undo: number[][][] = [];
+const saved = (id: number) => s.players[id].design ?? defaults(id);
+function remember() {
+  localStorage.person = p;
+  document.cookie =
+    "petty=" +
+    room +
+    "-" +
+    p +
+    "; Max-Age=31536000; SameSite=Strict; Path=/; Secure";
+}
+function renderEditor() {
+  if (!draft) return;
+  const d = draft;
+  if (editing === "style") {
+    const labels = Object.keys(features);
+    const label = labels[category],
+      values = features[label];
+    hud.innerHTML =
+      '<div class="studio"><h2>' +
+      names[p] +
+      " • Stylist" +
+      btn("cancel", "×") +
+      '</h2><div class="model"><img src="' +
+      tailor(p, d.look, true) +
+      '"></div><div class="chooser">' +
+      btn("back", "&lt;") +
+      label +
+      btn("next", "&gt;") +
+      '</div><div class="choices">' +
+      values
+        .map((name, i) =>
+          btn("pick" + i, name, d.look[category] === i ? "red" : ""),
+        )
+        .join("") +
+      '</div><div class="cats">' +
+      labels
+        .map((name, i) => btn("cat" + i, name, i === category ? "red" : ""))
+        .join("") +
+      '</div><div class="tabs">' +
+      btn("resetLook", "Reset") +
+      btn("save", "Save look", "red") +
+      "</div></div>";
+    return;
+  }
+  scene.yard(s, p, p, d);
+  hud.innerHTML =
+    '<div class="designBar">' +
+    btn("cancel", "×") +
+    btn("prevHouse", "&lt;") +
+    "<span>" +
+    homes[d.house] +
+    "</span>" +
+    btn("nextHouse", "&gt;") +
+    btn("save", "Save", "red") +
+    '</div><div class="tray"><div class="tools">' +
+    (tool === 9
+      ? "Tap a piece to remove"
+      : furniture[tool] + " • Tap lawn to place") +
+    btn("undo", "Undo") +
+    '</div><div class="pieces">' +
+    [...furniture, "Erase"]
+      .map((name, i) =>
+        btn(
+          "tool" + i,
+          i === 9
+            ? "×"
+            : '<i style="background-position:' +
+                (i % 3) * 50 +
+                "% " +
+                Math.floor(i / 3) * 50 +
+                '%"></i>',
+          i === tool ? "red" : "",
+        ),
+      )
+      .join("") +
+    "</div></div>";
+}
+scene.place = (x, y) => {
+  if (!draft || editing !== "landscape") return;
+  const list = draft.garden;
+  const old = structuredClone(list);
+  if (tool === 9) {
+    let best = 42,
+      hit = -1;
+    list.forEach(([, a, b], i) => {
+      const dist = Math.hypot(x - a, y - b);
+      if (dist < best) {
+        hit = i;
+        best = dist;
+      }
+    });
+    if (hit === -1) return;
+    list.splice(hit, 1);
+  } else {
+    if (y < 320 || y > 510) {
+      say("Tap the lawn above the fence");
+      return;
+    }
+    if (list.length >= 16) {
+      say("Full yard • erase a piece first");
+      return;
+    }
+    list.push([
+      tool,
+      Math.round(Math.max(21, Math.min(338, x))),
+      Math.round(Math.max(337, Math.min(485, y))),
+    ]);
+  }
+  undo.push(old);
+  renderEditor();
+};
+function endEdit() {
+  editing = "";
+  draft = undefined;
+  scene.placeMode = false;
+  draw();
+}
+
 function say(t: string) {
   toast.innerText = t;
   clearTimeout(timer);
@@ -68,7 +196,14 @@ async function sync(a = "", i = 0, v = 0) {
     const res = await fetch("/api/yard", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ room, p, a, i, v }),
+      body: JSON.stringify({
+        room,
+        p,
+        a,
+        i,
+        v,
+        design: a === "design" ? draft : undefined,
+      }),
     });
     const data = await res.json();
     if (!data.s) throw Error();
@@ -81,6 +216,7 @@ async function sync(a = "", i = 0, v = 0) {
       if (menu) panel(menu);
     }
     if (data.msg) say(data.msg);
+    return res.ok;
   } catch {
     online = false;
     say("Disconnected • changes not saved");
@@ -93,7 +229,8 @@ setInterval(() => {
   if (!document.hidden && scene.mode < 0 && !busy) sync();
 }, 10000);
 function draw() {
-  if (scene.mode >= 0) return;
+  if (scene.mode >= 0 || editing) return;
+  names.forEach((_, i) => tailor(i, saved(i).look));
   const m = s.players[p],
     home = p === lot;
   scene.yard(s, p, lot);
@@ -156,6 +293,7 @@ function panel(key: string) {
   switch (key) {
     case "Profile":
       body =
+        btn("style", "Style character", "red") +
         row(
           names[p],
           names[p],
@@ -167,7 +305,10 @@ function panel(key: string) {
         ". Anyone with it can play either side.</p>" +
         btn("share", "Invite " + names[1 - p]) +
         "<p>Tap the lawn to walk, the house to manage your yard, or the mailbox for news.</p>" +
-        btn("Rewards", "Achievements");
+        btn("Rewards", "Achievements") +
+        "<p>On iPhone, open in Safari and choose Share → Add to Home Screen. Keep your private link to restore this yard.</p>" +
+        btn("backup", "My link") +
+        btn("restore", "Restore");
       break;
     case "Rewards":
       body =
@@ -197,7 +338,10 @@ function panel(key: string) {
     case "Yard":
       title = names[p] + "'s Yard";
       body =
-        "<p>Tap a mess to scrub it clean. Security triggers once per purchase.</p>" +
+        '<div class="tabs">' +
+        btn("landscape", "Design yard", "red") +
+        btn("style", "Stylist") +
+        "</div><p>Tap a mess to scrub it clean. Security triggers once per purchase.</p>" +
         m.mess
           .map((i) => row(objects[i], all[i], btn("clean" + i, "Clean")))
           .join("") +
@@ -371,6 +515,78 @@ document.addEventListener("click", async (e) => {
   const [, a, num] = b.dataset.a!.match(/^(\D+)(\d*)$/)!,
     i = Number(num);
   switch (a) {
+    case "restore": {
+      const link = prompt("Paste your private neighborhood link");
+      const hash = link?.match(/#([a-f0-9]{32}-[01])$/)?.[1];
+      if (hash) {
+        location.hash = hash;
+        location.reload();
+      } else if (link) say("Invalid link");
+      break;
+    }
+    case "backup":
+      prompt(
+        "Keep this private link to restore this player on another device",
+        location.origin + "/#" + room + "-" + p,
+      );
+      break;
+    case "style":
+    case "landscape":
+      if (!online || !scene.ready) {
+        say("Still connecting");
+        break;
+      }
+      close();
+      toast.innerText = "";
+      editing = a;
+      lot = p;
+      draft = structuredClone(saved(p));
+      category = 0;
+      tool = 0;
+      undo = [];
+      scene.placeMode = a === "landscape";
+      renderEditor();
+      break;
+    case "cancel":
+      endEdit();
+      break;
+    case "save":
+      if (!busy && draft) {
+        const ok = await sync("design");
+        if (ok) endEdit();
+      }
+      break;
+    case "cat":
+      category = i;
+      renderEditor();
+      break;
+    case "pick":
+      draft!.look[category] = i;
+      renderEditor();
+      break;
+    case "resetLook":
+      draft!.look = defaults(p).look;
+      renderEditor();
+      break;
+    case "next":
+    case "back":
+      category = (category + (a === "next" ? 1 : 14)) % 15;
+      renderEditor();
+      break;
+    case "tool":
+      tool = i;
+      renderEditor();
+      break;
+    case "undo":
+      if (undo.length) draft!.garden = undo.pop()!;
+      renderEditor();
+      break;
+    case "prevHouse":
+    case "nextHouse":
+      draft!.house = (draft!.house + (a === "nextHouse" ? 1 : 3)) % 4;
+      renderEditor();
+      break;
+
     case "close":
       close();
       break;
@@ -381,7 +597,7 @@ document.addEventListener("click", async (e) => {
       break;
     case "swap":
       lot = p = 1 - p;
-      localStorage.person = p;
+      remember();
       close();
       draw();
       break;

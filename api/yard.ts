@@ -3,7 +3,7 @@ import { get, put } from "@vercel/blob";
 import { fresh, play } from "../rules.js";
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Cache-Control", "private, no-store");
-  const { room, p, a, i, v } = req.body || {};
+  const { room, p, a, i, v, design } = req.body || {};
   if (
     req.method !== "POST" ||
     typeof room !== "string" ||
@@ -21,7 +21,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!a) return res.json({ s });
     let msg;
     try {
-      msg = play(s, p, a, i, v);
+      msg = play(s, p, a, i, v, design);
     } catch {
       return res
         .status(409)

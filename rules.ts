@@ -31,6 +31,7 @@ export const items = [
 export const cost = (i: number) =>
   i < 10 ? 10 + i * 10 : [45, 70, 35, 45, 55, 65, 85, 100][i - 10];
 const player = () => ({
+  design: undefined as Design | undefined,
   coins: 250,
   xp: 0,
   daily: "",
@@ -49,7 +50,14 @@ export const fresh = () => ({
   rev: 0,
 });
 export type Save = ReturnType<typeof fresh>;
-export function play(s: Save, p: number, a: string, i: number, v: number) {
+export function play(
+  s: Save,
+  p: number,
+  a: string,
+  i: number,
+  v: number,
+  design?: Design,
+) {
   const me = s.players[p],
     other = s.players[1 - p],
     day = new Date().toISOString().slice(0, 10);
@@ -60,7 +68,14 @@ export function play(s: Save, p: number, a: string, i: number, v: number) {
   if (!me || !Number.isInteger(i) || i < 0 || i >= 18)
     throw Error("Invalid move");
   let msg = "Done!";
-  if (a === "daily" && me.daily !== day) {
+  if (a === "design" && design && valid(design)) {
+    me.design = {
+      look: design.look,
+      house: design.house,
+      garden: design.garden,
+    };
+    msg = "Saved!";
+  } else if (a === "daily" && me.daily !== day) {
     me.daily = day;
     me.coins += 75;
     msg = "Daily delivery +75 coins";
@@ -156,4 +171,82 @@ export function play(s: Save, p: number, a: string, i: number, v: number) {
   } else throw Error("Move unavailable");
   s.rev++;
   return msg;
+}
+export const colors = [
+  "Ocean",
+  "Berry",
+  "Fern",
+  "Plum",
+  "Honey",
+  "Midnight",
+  "Snow",
+  "Coral",
+];
+export const features: Record<string, string[]> = {
+  Complexion: ["Peach", "Honey", "Tan", "Bronze", "Umber", "Espresso"],
+  Hair: ["Crop", "Waves", "Bob", "Long", "Puffs", "Mohawk", "Bald"],
+  "Hair dye": [
+    "Chestnut",
+    "Black",
+    "Blonde",
+    "Ginger",
+    "Silver",
+    "Pink",
+    "Blue",
+  ],
+  Headwear: ["None", "Cap", "Bow", "Beanie", "Crown", "Sun hat"],
+  "Hat color": colors,
+  Eyes: ["Brown", "Blue", "Green", "Violet"],
+  Face: ["Natural", "Beard", "Mustache", "Freckles", "Blush"],
+  Glasses: ["None", "Frames", "Shades"],
+  Top: ["Tee", "Jacket", "Hoodie", "Stripes", "Overalls"],
+  "Top color": colors,
+  Bottom: ["Jeans", "Shorts", "Skirt"],
+  "Bottom color": colors,
+  Shoes: ["Trainers", "Boots", "Sandals"],
+  "Shoe color": colors,
+  Extra: ["None", "Scarf", "Gold chain", "Satchel"],
+};
+export const homes = ["Apple Hill", "Cherry Lane", "Rosewood", "Moonlight"];
+export const furniture = [
+  "Roses",
+  "Bench",
+  "Fountain",
+  "Cherry tree",
+  "Grill",
+  "Lamp",
+  "Well",
+  "Kennel",
+  "Picnic",
+];
+export type Design = { house: number; look: number[]; garden: number[][] };
+export const defaults = (p: number): Design => ({
+  house: p,
+  look: p
+    ? [0, 3, 0, 2, 1, 0, 4, 0, 0, 1, 2, 1, 0, 1, 0]
+    : [1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 5, 1, 5, 0],
+  garden: [],
+});
+export function valid(d: Design) {
+  const int = (v: number, max: number) =>
+    Number.isInteger(v) && v >= 0 && v < max;
+  return (
+    d &&
+    int(d.house, homes.length) &&
+    Array.isArray(d.look) &&
+    d.look.length === Object.keys(features).length &&
+    Object.values(features).every((a, i) => int(d.look[i], a.length)) &&
+    Array.isArray(d.garden) &&
+    d.garden.length <= 16 &&
+    d.garden.every(
+      (q) =>
+        Array.isArray(q) &&
+        q.length === 3 &&
+        int(q[0], 9) &&
+        int(q[1], 339) &&
+        q[1] >= 21 &&
+        int(q[2], 486) &&
+        q[2] >= 337,
+    )
+  );
 }

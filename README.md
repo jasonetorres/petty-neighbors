@@ -7,3 +7,9 @@ Tap the lawn to walk, the house to manage decor, and the mailbox for The Petty P
 Use Node 24 or later and npm ci. npm run dev starts Vite with an in-memory save for local play only. npm test runs rule checks. With Chromium at /usr/bin/chromium and the dev server running, node phone.mjs exercises two isolated phone sessions and saves captures to /tmp. Run npx tsc and npm run build before deployment.
 
 Production uses the Vercel function in api/yard.ts with a connected private Blob store and BLOB_READ_WRITE_TOKEN. Each neighborhood is a single JSON object. Concurrent changes use conditional writes and retries. Active clients poll every ten seconds outside rounds.
+
+## Personalization and iOS
+
+Use Yard → Design yard to select a property, place up to 16 pieces, erase or undo, then save. The Stylist is under Yard and the player portrait. Visitors see the saved owner on the porch. Both editors are free. Run node personalize.mjs against the local server for an automated two-phone check.
+
+In Safari use Share → Add to Home Screen and enable Open as Web App if available. The installed game requires internet. Save Profile → My link privately before installing. If the standalone app opens a new neighborhood, use Profile → Restore to paste the link.

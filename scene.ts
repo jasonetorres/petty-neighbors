@@ -1,6 +1,7 @@
+import { people } from "./tailor";
 import Phaser from "phaser";
 import { atlas, index, objects } from "./art";
-import { names, Save } from "./rules";
+import { names, Save, Design, defaults } from "./rules";
 type Sprite = Phaser.GameObjects.Sprite;
 export class Block extends Phaser.Scene {
   ready = false;
@@ -23,27 +24,43 @@ export class Block extends Phaser.Scene {
   onTap = (_i: number) => {};
   finish = (_v: number) => {};
   status = (_t: string) => {};
+  placeMode = false;
+  place = (_x: number, _y: number) => {};
   preload() {
+    this.load.image("2", "/rose.webp");
+    this.load.image("3", "/moon.webp");
+    this.load.spritesheet("garden", "/garden.png", {
+      frameWidth: 192,
+      frameHeight: 192,
+    });
     this.load.image("field", "/field.png");
     this.load.image("road", "/road.png");
-    this.load.image("0", "/dad.png");
-    this.load.image("1", "/mady.png");
+    this.load.image("0", "/apple.webp");
+    this.load.image("1", "/cherry.webp");
   }
   create() {
     this.textures.addSpriteSheet("sheet", atlas as any, {
       frameWidth: 24,
       frameHeight: 24,
     });
+    this.textures.addSpriteSheet("people", people as any, {
+      frameWidth: 64,
+      frameHeight: 64,
+    });
     this.ready = true;
     this.loaded();
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) =>
-      this.touch(p.x, p.y),
+      this.placeMode ? this.place(p.x, p.y) : this.touch(p.x, p.y),
     );
     this.input.on("pointermove", (p: Phaser.Input.Pointer) => {
-      if (p.isDown && this.mode <= 1) this.touch(p.x, p.y);
+      if (!this.placeMode && p.isDown && this.mode <= 1) this.touch(p.x, p.y);
     });
   }
   icon(key: string, x: number, y: number, size = 60) {
+    if (names.includes(key))
+      return this.add
+        .sprite(x, y, "people", 4 * names.indexOf(key))
+        .setDisplaySize(size, size);
     return this.add
       .sprite(x, y, "sheet", index[key])
       .setDisplaySize(size, size);
@@ -55,11 +72,18 @@ export class Block extends Phaser.Scene {
     this.tiles = [];
     this.shots = [];
   }
-  yard(s: Save, p: number, lot: number) {
+  yard(s: Save, p: number, lot: number, preview?: Design) {
     if (!this.ready || this.mode >= 0) return;
     this.reset();
     this.person = p;
-    this.add.image(180, 360, String(lot)).setDisplaySize(360, 720);
+    const d = preview ?? s.players[lot].design ?? defaults(lot);
+    this.add.image(180, 360, String(d.house)).setDisplaySize(360, 720);
+    for (const [id, x, y] of [...d.garden].sort((a, b) => a[2] - b[2])) {
+      const size = [46, 70, 62, 86, 54, 64, 62, 55, 72][id];
+      this.add.ellipse(x, y + size * 0.34, size * 0.7, 10, 0x391739, 0.28);
+      this.add.image(x, y, "garden", id).setDisplaySize(size, size);
+    }
+    if (preview) return;
     const owner = s.players[lot];
     const slots = [
       [225, 295],
@@ -106,8 +130,18 @@ export class Block extends Phaser.Scene {
       }
     }
     this.target = { x: 180, y: 420 };
-    const shadow = this.add.ellipse(180, 450, 48, 11, 0x382338, 0.36);
-    this.hero = this.icon(names[p], 180, 420, 82);
+    if (lot !== p) {
+      const host = this.icon(names[lot], 180, 285, 56);
+      this.tweens.add({
+        targets: host,
+        y: 287,
+        duration: 800,
+        yoyo: true,
+        repeat: -1,
+      });
+    }
+    const shadow = this.add.ellipse(180, 450, 34, 11, 0x382338, 0.36);
+    this.hero = this.icon(names[p], 180, 420, 66);
     this.hero.setData("shadow", shadow);
     for (let i = 0; i < 9; i++) {
       const leaf = this.add.ellipse(
@@ -137,7 +171,7 @@ export class Block extends Phaser.Scene {
           this.onTap(hit.getData("id"));
           return;
         }
-        if (y > 476 && x > 217 && x < 266 && y < 553) {
+        if (y > 488 && x > 208 && x < 258 && y < 565) {
           this.onTap(-2);
           return;
         }
@@ -253,7 +287,12 @@ export class Block extends Phaser.Scene {
       h.y += dy * f;
       if (i !== 0) {
         h.setFrame(
-          index[names[this.person] + (len > 3 && t % 280 < 140 ? "step" : "")],
+          4 * this.person +
+            (len > 3
+              ? [0, 1, 0, 2][Math.floor(t / 115) % 4]
+              : t % 3800 < 125
+                ? 3
+                : 0),
         );
         h.flipX = dx < 0;
         h.scaleY = h.scaleX * (1 + 0.022 * Math.sin(t / 240));

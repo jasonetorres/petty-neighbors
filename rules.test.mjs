@@ -25,3 +25,12 @@ for (let i = 0; i < 5; i++) {
 }
 play(s, 0, "daily", 0);
 assert.throws(() => play(s, 0, "daily", 0));
+import { defaults } from "./rules.ts";
+const d = defaults(1);
+d.garden.push([2, 100, 390]);
+play(s, 1, "design", 0, 0, d);
+assert.deepEqual(mady.design, d);
+assert.throws(() => play(s, 0, "design", 0, 0, { ...d, look: [20] }));
+assert.throws(() =>
+  play(s, 0, "design", 0, 0, { ...d, garden: [[22, 0, -4]] }),
+);
