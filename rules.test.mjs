@@ -91,3 +91,36 @@ assert(!validPlan(plan));
 plan.tiles[67] = 0;
 plan.pieces[0] = 500;
 assert(!validPlan(plan));
+import { extra, today, rollover, week } from "./rules.ts";
+const block = fresh(),
+  [one, two] = block.players;
+one.coins = 500;
+play(block, 0, "adopt", 3, 0, undefined, "Pickle");
+play(block, 0, "dress", 2, 0);
+play(block, 0, "feed", 0, 0);
+assert.equal(extra(one).pets[0].bond, 1);
+assert.equal(extra(one).pets[0].gear, 2);
+for (let j = 0; j < 6; j++) {
+  play(block, 0, "raid", j, 0);
+  assert(extra(two).chaos.includes(j));
+  play(block, 1, "restoreYard", j, 0);
+  assert(!extra(two).chaos.includes(j));
+}
+play(block, 0, "gift", 0, 0);
+assert.equal(two.coins, 180);
+extra(one).done = today().map(([k]) => k);
+for (let i = 0; i < 3; i++) play(block, 0, "mission", i, 0);
+assert.equal(extra(one).loot.length, 1);
+assert.throws(() => play(block, 0, "mission", 0, 0));
+for (const person of block.players) extra(person).week = week() - 1;
+rollover(block);
+assert.equal(extra(one).trophies, 1);
+rollover(block);
+assert.equal(extra(one).trophies, 1);
+const raceKey = crypto.randomUUID();
+play(block, 0, "score", 1, 50);
+play(block, 1, "score", 1, 12, undefined, raceKey);
+play(block, 0, "score", 1, 4, undefined, raceKey);
+assert.equal(two.wins, 1);
+assert.equal(block.duels[1].score, 50);
+assert.throws(() => play(block, 0, "score", 1, 90, undefined, raceKey));

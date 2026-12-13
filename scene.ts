@@ -2,9 +2,12 @@ import { facade } from "./house";
 import { people } from "./tailor";
 import Phaser from "phaser";
 import { atlas, index, objects } from "./art";
-import { names, Save, Design, defaults } from "./rules";
+import { extra, seasonIndex, names, Save, Design, defaults } from "./rules";
 type Sprite = Phaser.GameObjects.Sprite;
 export class Block extends Phaser.Scene {
+  buddy?: Phaser.GameObjects.Container;
+  visitor?: Sprite;
+  remote?: { x: number; y: number; lot: number };
   burning = false;
   hasHouse = false;
   ready = false;
@@ -30,6 +33,10 @@ export class Block extends Phaser.Scene {
   placeMode = false;
   place = (_x: number, _y: number) => {};
   preload() {
+    this.load.spritesheet("block", "/block.png", {
+      frameWidth: 192,
+      frameHeight: 192,
+    });
     this.load.image("lot", "/lot.webp");
     this.load.spritesheet("homes", "/houses.png", {
       frameWidth: 384,
@@ -82,6 +89,8 @@ export class Block extends Phaser.Scene {
   reset() {
     this.tweens.killAll();
     this.children.removeAll(true);
+    this.visitor = undefined;
+    this.buddy = undefined;
     this.fx = [];
     this.tiles = [];
     this.shots = [];
@@ -111,13 +120,25 @@ export class Block extends Phaser.Scene {
           .setDisplaySize(size, size);
     }
     for (const [id, x, y] of [...d.garden].sort((a, b) => a[2] - b[2])) {
+      if (
+        [0, 15].includes(id) &&
+        extra(s.players[lot]).chaos.includes(1) &&
+        !preview
+      )
+        continue;
       const size = [
         46, 70, 62, 86, 54, 64, 62, 55, 72, 132, 96, 74, 84, 60, 46, 60, 90, 66,
+        110, 90, 126, 94,
       ][id];
       if (id !== 9 && id !== 14)
         this.add.ellipse(x, y + size * 0.34, size * 0.7, 10, 0x391739, 0.28);
       this.add
-        .image(x, y, id < 9 ? "garden" : "nature", id % 9)
+        .image(
+          x,
+          y,
+          id >= 18 ? "block" : id < 9 ? "garden" : "nature",
+          id >= 18 ? id - 14 : id % 9,
+        )
         .setDisplaySize(size, size);
       if (id === 9)
         for (let j = 0; j < 3; j++) {
@@ -142,6 +163,112 @@ export class Block extends Phaser.Scene {
     }
     if (preview) return;
     const owner = s.players[lot];
+    const e = extra(owner);
+    const hour = new Date().getHours();
+    if (hour >= 19 || hour < 6)
+      this.add.rectangle(180, 360, 360, 720, 0x12224e, 0.22);
+    const season = seasonIndex();
+    const rainy = Math.floor(Date.now() / 3600000) % 5 === 2;
+    for (let j = 0; j < 24; j++) {
+      const snow = season === 0,
+        drop = this.add.ellipse(
+          Math.random() * 360,
+          Math.random() * 530,
+          snow ? 4 : 3,
+          snow ? 4 : rainy ? 12 : 3,
+          snow
+            ? 0xffffff
+            : rainy
+              ? 0xdfeaff
+              : season === 1
+                ? 0xffb9db
+                : 0xffe18a,
+          0.65,
+        );
+      this.tweens.add({
+        targets: drop,
+        x: "-=19",
+        y: "+=135",
+        alpha: 0,
+        repeat: -1,
+        duration: snow || !rainy ? 2600 + j * 129 : 650,
+      });
+    }
+    for (const raid of e.chaos) {
+      const count = [100, 3, 3, 7, 1, 1][raid];
+      for (let j = 0; j < count; j++) {
+        const x =
+          raid === 0
+            ? 23 + (j % 10) * 34
+            : raid === 1
+              ? 65 + j * 112
+              : raid === 2
+                ? 125 + j * 54
+                : raid === 3
+                  ? 65 + j * 38
+                  : raid === 4
+                    ? 215
+                    : 139;
+        const y =
+          raid === 0
+            ? 316 + Math.floor(j / 10) * 21
+            : raid === 1
+              ? 375 + j * 29
+              : raid === 2
+                ? 325
+                : raid === 3
+                  ? 230 + Math.sin(j) * 25
+                  : 268;
+        if (raid === 3)
+          for (let n = 0; n < 12; n++)
+            this.add.ellipse(
+              x + Math.sin(n * 0.59) * 6,
+              y + n * 6,
+              9,
+              9,
+              0xfffdf0,
+            );
+        const obj =
+          raid < 4
+            ? this.add
+                .sprite(x, y, "block", 8 + raid)
+                .setDisplaySize([27, 59, 55, 33][raid], [27, 59, 55, 33][raid])
+            : this.icon(raid === 4 ? "alarm" : "letter", x, y, 78);
+        obj.setData("id", 20 + raid);
+        this.fx.push(obj);
+        this.tweens.add({
+          targets: obj,
+          y: y - (raid === 2 ? 13 : 5),
+          angle: raid === 0 ? 10 : -5,
+          x: x + (raid === 1 ? 32 : 1),
+          duration: 320 + (j % 7) * 65,
+          repeat: -1,
+          yoyo: true,
+        });
+      }
+    }
+    const pet = e.pets[e.active];
+    if (pet) {
+      const animal = this.add
+        .sprite(0, 0, "block", pet.kind)
+        .setDisplaySize(45, 45);
+      const badge = this.icon(
+        ["coin", "gift", "cap", "trophy"][pet.gear],
+        0,
+        -18,
+        32,
+      ).setVisible(!!pet.gear);
+      const label = this.add
+        .text(0, 26, pet.name, {
+          fontFamily: "VT323",
+          fontSize: "15px",
+          stroke: "#311d2f",
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5);
+      this.buddy = this.add.container(125, 425, [animal, badge, label]);
+    }
+
     this.burning = !!owner.fire;
     if (owner.camera) this.icon("camera", 255, 275, 65);
     if (owner.fire) {
@@ -196,7 +323,8 @@ export class Block extends Phaser.Scene {
         this.tweens.add({
           targets: obj,
           y: obj.y - (i === 9 ? 14 : 4),
-          angle: j ? 9 : -6,
+          x: obj.x + ([2, 5, 8].includes(i) ? 16 : 0),
+          angle: i === 0 ? 45 : i === 4 ? 22 : j ? 9 : -6,
           duration: 500 + 170 * j,
           yoyo: true,
           repeat: -1,
@@ -204,16 +332,9 @@ export class Block extends Phaser.Scene {
       }
     }
     this.target = { x: 180, y: 420 };
-    if (lot !== p) {
-      const host = this.icon(names[lot], 180, 285, 56);
-      this.tweens.add({
-        targets: host,
-        y: 287,
-        duration: 800,
-        yoyo: true,
-        repeat: -1,
-      });
-    }
+    this.visitor = this.icon(names[1 - p], 180, 285, 62)
+      .setVisible(false)
+      .setData({ lot, p });
     const shadow = this.add.ellipse(180, 450, 34, 11, 0x382338, 0.36);
     this.hero = this.icon(names[p], 180, 420, 66);
     this.hero.setData("shadow", shadow);
@@ -235,6 +356,15 @@ export class Block extends Phaser.Scene {
         duration: 3000 + i * 480,
       });
     }
+  }
+  fadeMess(id: number, step: number) {
+    const group = this.fx.filter((x) => x.getData("id") === id);
+    const steps =
+      id < 10 ? 3 + Math.floor(id / 3) : [8, 3, 5, 6, 3, 4][id - 20];
+    group.forEach((o, i) => {
+      if (i < (group.length * step) / steps)
+        this.tweens.add({ targets: o, alpha: 0.18, duration: 160 });
+    });
   }
   touch(x: number, y: number) {
     const d = (obj: Sprite) => Math.hypot(obj.x - x, obj.y - y);
@@ -375,6 +505,37 @@ export class Block extends Phaser.Scene {
         h.flipX = dx < 0;
         h.scaleY = h.scaleX * (1 + 0.022 * Math.sin(t / 240));
         if (i < 0) {
+          const guest = this.visitor,
+            remote = this.remote;
+          if (guest) {
+            const present = remote
+              ? remote.lot === guest.getData("lot")
+              : guest.getData("lot") !== this.person;
+            guest.visible = present;
+            if (present) {
+              const x = remote?.x ?? 180,
+                y = remote?.y ?? 285,
+                walking = Math.hypot(guest.x - x, guest.y - y) > 5;
+              guest.x += (x - guest.x) * Math.min(1, k * 16);
+              guest.y += (y - guest.y) * Math.min(1, k * 16);
+              guest.setFrame(
+                4 * (1 - this.person) +
+                  (walking ? [0, 1, 0, 2][Math.floor(t / 115) % 4] : 0),
+              );
+            }
+          }
+          if (this.buddy) {
+            const leader =
+              guest?.visible && guest.getData("lot") !== this.person
+                ? guest
+                : h;
+            this.buddy.x +=
+              (Phaser.Math.Clamp(leader.x - 42, 26, 330) - this.buddy.x) *
+              k *
+              5;
+            this.buddy.y +=
+              (leader.y + 6 + 4 * Math.sin(t / 180) - this.buddy.y) * k * 6;
+          }
           h.getData("shadow").setPosition(h.x, h.y + 30);
           return;
         }

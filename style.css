@@ -653,3 +653,78 @@ textarea {
 .architecture .floorplan {
   flex-shrink: 0;
 }
+.shortcuts.left {
+  left: 3%;
+  right: auto;
+}
+.sign {
+  flex-direction: column;
+}
+.sign small {
+  color: #ffda8b;
+  font-size: 4cqw;
+}
+.tile,
+.palette .tile,
+.floorplan .tile,
+.pieces .tile {
+  display: inline-block;
+  width: 13cqw;
+  height: 13cqw;
+  background-image: url(/block.png);
+  background-size: 400% 400%;
+  image-rendering: pixelated;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+.palette .tile {
+  width: 9cqw;
+  height: 9cqw;
+}
+.floorplan .tile {
+  width: 100%;
+  height: auto;
+}
+.pieces .tile {
+  width: min(5.9cqh, 12cqw);
+  height: min(5.9cqh, 12cqw);
+}
+.petbanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.petbanner .tile,
+.cleanup .tile {
+  width: 24cqw;
+  height: 24cqw;
+}
+.palette {
+  grid-template-columns: repeat(5, 1fr);
+}
+.catalog button {
+  padding: 0 4px;
+}
+.duel .choices,
+.scroll .choices {
+  grid-template-columns: repeat(2, 1fr);
+}
+.duel .choices {
+  grid-template-columns: repeat(4, 1fr);
+}
+.scroll article div {
+  overflow-wrap: anywhere;
+}
+.ransom {
+  position: absolute;
+  top: 17%;
+  left: 12%;
+  width: 76%;
+  background: #ffefbc;
+  padding: 12px;
+  transform: rotate(-3deg);
+  border: 3px solid #68342a;
+  font: 24px VT323;
+}

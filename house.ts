@@ -24,6 +24,10 @@ export const interior = [
   "Books",
   "Plant",
   "Desk",
+  "Teddy",
+  "Gaming rig",
+  "Poster",
+  "Lights",
   "Erase",
 ];
 export function facade(plan: Plan, tier: number) {

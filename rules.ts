@@ -32,6 +32,7 @@ export const cost = (i: number) =>
   i < 10 ? 10 + i * 10 : [45, 70, 35, 45, 55, 65, 85, 100][i - 10];
 const player = () => ({
   design: undefined as Design | undefined,
+  plus: undefined as ReturnType<typeof extras> | undefined,
   coins: 100,
   camera: false,
   unread: false,
@@ -60,6 +61,13 @@ export const fresh = () => ({
     at: number;
   }[],
   news: [] as string[],
+  races: [] as {
+    key: string;
+    game: number;
+    by: number;
+    score: number;
+    settled: boolean;
+  }[],
   duels: games.map(() => null as null | { by: number; score: number }),
   rev: 0,
 });
@@ -95,7 +103,127 @@ export function play(
     }
     return other.placed.includes(11) ? 11 : 0;
   }
-  if (a === "camera" && !me.camera && me.coins >= 60) {
+  rollover(s);
+  const e = extra(me),
+    r = extra(other),
+    pet = e.pets[e.active];
+  if (
+    a === "adopt" &&
+    i < 4 &&
+    typeof note === "string" &&
+    note.trim() &&
+    note.length <= 16 &&
+    !e.pets.some((q) => q.kind === i)
+  ) {
+    const fee = e.pets.length ? (i === 3 ? 120 : 50) : 0;
+    if (me.coins < fee) throw Error();
+    me.coins -= fee;
+    e.active =
+      e.pets.push({ name: note.trim(), kind: i, gear: 0, bond: 0 }) - 1;
+    msg = "Welcome, " + note.trim() + "!";
+  } else if (a === "summon" && e.pets[i]) {
+    e.active = i;
+    msg = "Here comes " + e.pets[i].name;
+  } else if (a === "dress" && pet && i < 4) {
+    pet.gear = i;
+    msg = "Best dressed on the block";
+  } else if (a === "feed" && pet && me.coins >= 3) {
+    me.coins -= 3;
+    pet.bond++;
+    msg = pet.name + " • Bond " + pet.bond;
+  } else if (a === "title" && unlocked(me)[i]) {
+    e.title = i;
+    msg = titles[i];
+  } else if (a === "gift" && me.coins >= 20) {
+    me.coins -= 20;
+    other.coins += 20;
+    other.unread = true;
+    s.letters.unshift({
+      by: p,
+      text: "Sent you 20 coins. Definitely no strings attached.",
+      poo: false,
+      id: s.rev + 1,
+      at: Date.now(),
+    });
+    s.letters.length = Math.min(40, s.letters.length);
+    msg = "Gift delivered!";
+  } else if (
+    a === "mission" &&
+    today()[i] &&
+    e.done.includes(today()[i][0]) &&
+    !e.claimed.includes(today()[i][0])
+  ) {
+    e.claimed.push(today()[i][0]);
+    me.coins += 35;
+    msg = "Mission complete • +35 coins";
+    if (e.claimed.length === 3) {
+      const prize = 18 + Math.floor(Math.random() * 4);
+      me.stock = prices.map(
+        (_, index) => owned(me, index) + (index === prize ? 1 : 0),
+      );
+      e.loot.push(prize);
+      e.loot = e.loot.slice(-12);
+      msg = "Rare drop! " + furniture[prize] + " and a star jacket!";
+    }
+  } else if (
+    a === "festival" &&
+    e.season !== utc().slice(0, 7) &&
+    e.claimed.length >= 2
+  ) {
+    e.season = utc().slice(0, 7);
+    const prize = [21, 3, 18, 10][seasonIndex()];
+    me.stock = prices.map(
+      (_, index) => owned(me, index) + (index === prize ? 1 : 0),
+    );
+    msg = seasonNames[seasonIndex()] + " • Free " + furniture[prize];
+  } else if (a === "spray" && !e.shield && me.coins >= 25) {
+    me.coins -= 25;
+    e.shield = true;
+    msg = "Skunk sprinkler armed";
+  } else if (
+    a === "raid" &&
+    i < raids.length &&
+    !r.chaos.includes(i) &&
+    me.coins >= 15
+  ) {
+    const trap = defense();
+    const target = trap === 11 ? e : r;
+    if (trap === 11 && target.chaos.includes(i)) throw Error();
+    me.coins -= 15;
+    if (trap === 11) other.placed.splice(other.placed.indexOf(11), 1);
+    if (trap === 10 || trap === 12)
+      msg =
+        names[p] +
+        " caught rehearsing " +
+        raids[i] +
+        ". The footage is already a meme.";
+    else if (!trap && r.shield) {
+      r.shield = false;
+      msg =
+        names[p] +
+        " got skunked by a sprinkler! Laundry day declared a local emergency.";
+    } else {
+      target.chaos.push(i);
+      if (!trap) me.hits++;
+      msg =
+        (trap === 11 ? "Boomerang! " : "") +
+        names[trap === 11 ? p : 1 - p] +
+        [
+          " inherits a pink bird sanctuary. HOA counting beaks.",
+          " loses the garden to a goat with a salad subscription.",
+          " gets a midnight concert. The band only knows one song.",
+          " wakes up to a two-ply winter wonderland.",
+          " has a new doorbell. The dog denies everything.",
+          " finds a ransom note. One sock remains missing.",
+        ][i];
+    }
+    report(msg);
+  } else if (a === "restoreYard" && e.chaos.includes(i)) {
+    e.chaos.splice(e.chaos.indexOf(i), 1);
+    me.clean++;
+    me.coins += 10;
+    msg = "Peace restored • +10 coins";
+  } else if (a === "camera" && !me.camera && me.coins >= 60) {
     me.coins -= 60;
     me.camera = true;
     msg = "Camera armed!";
@@ -173,6 +301,7 @@ export function play(
     me.xp += 10;
     msg = jobs[i].name + " • +" + jobs[i].pay + " coins";
   } else if (a === "design" && design && valid(design)) {
+    if (design.look[8] === 7 && !e.loot.length) throw Error();
     const bill = estimate(me, design);
     if (bill > me.coins) throw Error("Need more coins");
     me.coins -= bill;
@@ -258,10 +387,15 @@ export function play(
     v >= 0 &&
     v <= 500
   ) {
+    const key = note && /^[a-f0-9-]{36}$/.test(note) ? note : "";
+    s.races ??= [];
+    const race = s.races.find((r) => r.key === key);
+    if (race && (race.by === p || race.game !== i || race.settled))
+      throw Error();
     me.best[i] = Math.max(v, me.best[i]);
     me.coins += 10 + Math.min(v, 40);
     me.xp += 15;
-    const d = s.duels[i];
+    const d = key ? race : s.duels[i];
     if (d && d.by !== p) {
       const w = v > d.score ? p : 1 - p;
       msg =
@@ -277,12 +411,31 @@ export function play(
         s.players[w].wins++;
       }
       report(msg);
-      s.duels[i] = null;
+      if (race) race.settled = true;
+      else s.duels[i] = null;
+    } else if (key) {
+      s.races.unshift({ key, game: i, by: p, score: v, settled: false });
+      s.races.length = Math.min(16, s.races.length);
+      msg = "Finished • " + v + " points • Waiting for " + names[1 - p];
     } else {
       if (!d || v > d.score) s.duels[i] = { by: p, score: v };
       msg = "Challenge set • Beat " + s.duels[i]!.score;
     }
   } else throw Error("Move unavailable");
+  if (!e.done.includes(a) && missions.some(([id]) => a === id)) e.done.push(a);
+  if (
+    [
+      "collect",
+      "score",
+      "raid",
+      "prank",
+      "door",
+      "clean",
+      "restoreYard",
+      "mission",
+    ].includes(a)
+  )
+    e.points += a === "mission" ? 5 : 1;
   s.rev++;
   return msg;
 }
@@ -298,7 +451,17 @@ export const colors = [
 ];
 export const features: Record<string, string[]> = {
   Complexion: ["Peach", "Honey", "Tan", "Bronze", "Umber", "Espresso"],
-  Hair: ["Crop", "Waves", "Bob", "Long", "Puffs", "Mohawk", "Bald"],
+  Hair: [
+    "Crop",
+    "Waves",
+    "Bob",
+    "Long",
+    "Puffs",
+    "Mohawk",
+    "Bald",
+    "Twin tails",
+    "Buns",
+  ],
   "Hair dye": [
     "Chestnut",
     "Black",
@@ -312,9 +475,26 @@ export const features: Record<string, string[]> = {
   Headwear: ["None", "Cap", "Bow", "Beanie", "Crown", "Sun hat"],
   "Hat color": colors,
   Eyes: ["Brown", "Blue", "Green", "Violet"],
-  Face: ["Natural", "Beard", "Mustache", "Freckles", "Blush"],
+  Face: [
+    "Natural",
+    "Beard",
+    "Mustache",
+    "Freckles",
+    "Blush",
+    "Eyeliner",
+    "Lip gloss",
+  ],
   Glasses: ["None", "Frames", "Shades"],
-  Top: ["Tee", "Jacket", "Hoodie", "Stripes", "Overalls"],
+  Top: [
+    "Tee",
+    "Jacket",
+    "Hoodie",
+    "Stripes",
+    "Overalls",
+    "Varsity",
+    "Heart tee",
+    "Star jacket",
+  ],
   "Top color": colors,
   Bottom: ["Jeans", "Shorts", "Skirt"],
   "Bottom color": colors,
@@ -342,6 +522,10 @@ export const furniture = [
   "Sunflowers",
   "Swing",
   "Fire pit",
+  "Pool",
+  "Trampoline",
+  "Treehouse",
+  "Hot tub",
 ];
 export type Design = {
   plan?: Plan;
@@ -383,7 +567,8 @@ export function valid(d: Design) {
   );
 }
 export const prices = [
-  15, 35, 65, 55, 40, 25, 60, 45, 50, 75, 40, 25, 65, 8, 5, 15, 50, 35,
+  15, 35, 65, 55, 40, 25, 60, 45, 50, 75, 40, 25, 65, 8, 5, 15, 50, 35, 95, 75,
+  150, 120,
 ];
 export const stages = [150, 275, 450, 700];
 export const jobs = [
@@ -441,9 +626,106 @@ export function validPlan(h: Plan) {
     !!h &&
     sequence(h.front, 6, 3) &&
     sequence(h.tiles, 72, 5) &&
-    sequence(h.pieces, 72, 9) &&
+    sequence(h.pieces, 72, 13) &&
     h.pieces[67] === 0 &&
     h.tiles[67] !== 4 &&
     h.tiles.every((v, i) => v < 4 || !h.pieces[i])
   );
+}
+export const breeds = ["Corgi", "Calico", "Bunny", "Mint dragon"];
+export const raids = [
+  "Flock shock",
+  "Goat rodeo",
+  "Midnight mariachi",
+  "Roll patrol",
+  "Gas-powered bell",
+  "Ransom note",
+];
+export const titles = [
+  "New neighbor",
+  "Public menace",
+  "Drama queen",
+  "HOA’s most wanted",
+  "Pet whisperer",
+  "Block champion",
+];
+export const seasonNames = [
+  "Snow day",
+  "Blossom bash",
+  "Summer splash",
+  "Harvest havoc",
+];
+export const seasonIndex = () =>
+  Math.floor(((new Date().getUTCMonth() + 1) % 12) / 3);
+const utc = () => new Date().toISOString().slice(0, 10);
+export const week = () => Math.floor((Date.now() / 86400000 + 3) / 7);
+export function extras() {
+  return {
+    pets: [] as { kind: number; name: string; gear: number; bond: number }[],
+    active: 0,
+    chaos: [] as number[],
+    title: 0,
+    day: utc(),
+    done: [] as string[],
+    claimed: [] as string[],
+    week: week(),
+    points: 0,
+    trophies: 0,
+    season: "",
+    loot: [] as number[],
+    shield: false,
+  };
+}
+export function extra(m: ReturnType<typeof player>) {
+  const e = (m.plus ??= extras());
+  if (e.day !== utc()) {
+    e.done = [];
+    e.claimed = [];
+    e.day = utc();
+  }
+  return e;
+}
+export const missions = [
+  ["collect", "Finish a chore"],
+  ["score", "Play an arcade round"],
+  ["feed", "Feed a pet"],
+  ["send", "Send a note"],
+  ["design", "Save a new design"],
+  ["gift", "Give 20 coins"],
+  ["raid", "Pull a stunt"],
+];
+export const today = () =>
+  [0, 1, 2].map(
+    (j) =>
+      missions[(Math.floor(Date.now() / 86400000) + j * 2) % missions.length],
+  );
+export function unlocked(m: ReturnType<typeof player>) {
+  const e = extra(m);
+  return [
+    true,
+    m.hits >= 2,
+    m.clean >= 2,
+    m.hits >= 6,
+    e.pets.some((t) => t.bond >= 3),
+    e.trophies > 0,
+  ];
+}
+export function rollover(s: Save) {
+  const sides = s.players.map(extra);
+  if (sides.some((e) => e.week !== week())) {
+    const pts = sides.map((e) => (e.week === week() - 1 ? e.points : 0));
+    if (pts[0] !== pts[1]) {
+      const win = pts[0] > pts[1] ? 0 : 1;
+      sides[win].trophies++;
+      s.players[win].coins += 150;
+      s.news.unshift(
+        names[win] +
+          " wins the Block Cup! A 150-coin parade has been approved.",
+      );
+    }
+    for (const side of sides) {
+      side.week = week();
+      side.points = 0;
+    }
+  }
 }

@@ -1,3 +1,16 @@
+import { Link } from "./live";
+import { tone, tune, toggle, music, muted } from "./sound";
+import {
+  extra,
+  breeds,
+  titles,
+  seasonNames,
+  seasonIndex,
+  unlocked,
+  raids,
+  today,
+  rollover,
+} from "./rules";
 import { facade, interior, route, parts, options } from "./house";
 import { newPlan, type Plan } from "./rules";
 import { estimate, owned, amount, prices, stages, jobs } from "./rules";
@@ -81,6 +94,209 @@ let letters = ["", ""],
   jobStep = 0;
 const escapeText = (str: string) =>
   str.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const tile = (id: number) =>
+  '<i class="tile" style="background-position:' +
+  ((id % 4) * 100) / 3 +
+  "% " +
+  (Math.floor(id / 4) * 100) / 3 +
+  '%"></i>';
+const reactions = ["Nice try!", "Busted!", "Truce?", "Game on!"];
+const special = (i: number) =>
+  i < 4 ? tile(i + 8) : icon(i === 4 ? "alarm" : "letter");
+let roundKey = "",
+  pending = -1,
+  invited = -1,
+  liveRound = false,
+  theirScore = 0,
+  lastRemote = 0;
+const link = new Link(
+  room,
+  () => {
+    if (!link.active) {
+      scene.remote = undefined;
+      pending = invited = -1;
+      if (menu === "Invitation") close();
+    }
+    const badge = hud.querySelector("[data-a=Social]");
+    if (badge) {
+      badge.textContent = link.active ? "Live" : "Social";
+      badge.classList.toggle("red", link.active);
+    }
+    if (menu === "Social") panel(menu);
+  },
+  (data) => {
+    const i = data.id ?? -1;
+    if (!Number.isInteger(i)) return;
+    if (
+      data.kind === "pos" &&
+      [0, 1, -1].includes(data.lot!) &&
+      Number.isFinite(data.x) &&
+      Number.isFinite(data.y)
+    ) {
+      scene.remote = {
+        lot: data.lot!,
+        x: Math.min(360, Math.max(0, data.x!)),
+        y: Math.min(720, Math.max(0, data.y!)),
+      };
+      lastRemote = Date.now();
+    }
+    if (data.kind === "reaction" && reactions[i]) {
+      say(names[1 - p] + " • " + reactions[i]);
+      tune(0);
+    }
+    if (data.kind === "update" && !busy) void sync();
+    if (data.kind === "invite" && games[i]) {
+      if (
+        scene.mode >= 0 ||
+        editing ||
+        (menu && menu !== "Social" && menu !== "Games") ||
+        invited >= 0 ||
+        pending >= 0 ||
+        busy
+      ) {
+        link.send({ kind: "decline" });
+        return;
+      }
+      invited = i;
+      panel("Invitation");
+      tune(0);
+    }
+    if (data.kind === "decline") {
+      pending = -1;
+      say("Neighbor busy • try again");
+    }
+    if (
+      data.kind === "accept" &&
+      pending === i &&
+      games[i] &&
+      scene.mode < 0 &&
+      !editing
+    ) {
+      pending = -1;
+      roundKey = crypto.randomUUID();
+      link.send({ kind: "start", id: i, key: roundKey });
+      begin(i, true);
+    }
+    if (
+      data.kind === "start" &&
+      invited === i &&
+      games[i] &&
+      menu === "Invitation" &&
+      typeof data.key === "string"
+    ) {
+      roundKey = data.key;
+      invited = -1;
+      begin(i, true);
+    }
+    if (
+      data.kind === "points" &&
+      liveRound &&
+      data.id === game &&
+      Number.isInteger(data.score)
+    )
+      theirScore = data.score!;
+  },
+);
+setInterval(() => {
+  if (link.active && !document.hidden) {
+    const hero = scene.hero;
+    link.send({
+      kind: "pos",
+      x: Math.round(hero?.x ?? 180),
+      y: Math.round(hero?.y ?? 420),
+      lot: scene.mode < 0 && !editing ? lot : -1,
+    });
+    if (Date.now() - lastRemote > 4500) scene.remote = undefined;
+  }
+}, 120);
+function begin(id: number, live = false) {
+  previousScore = -1;
+  pending = -1;
+  if (!scene.ready) return;
+  game = id;
+  liveRound = live;
+  theirScore = 0;
+  close();
+  toast.innerText = "";
+  hud.innerHTML =
+    '<div class="score">' +
+    games[game] +
+    "<b></b></div>" +
+    btn("quit", "Quit", "quit");
+  scene.launch(game);
+}
+const cleanup = [
+  "Round up the flock",
+  "Lure goats with carrots",
+  "Clap for the encore",
+  "Unroll the paper",
+  "Repair the bell",
+  "Find the missing sock",
+];
+let cleanRound = -1,
+  progress = 0;
+function clearStunt(id: number) {
+  if (lot !== p) {
+    say("Leave the evidence for " + names[lot]);
+    return;
+  }
+  if (id === 4) tune(4);
+  if (id === 2) tune(2);
+  toast.innerText = "";
+  editing = "cleanup";
+  cleanRound = id;
+  progress = 0;
+  close();
+  cleanupFrame();
+}
+function cleanupFrame() {
+  const i = cleanRound,
+    n = [8, 3, 5, 6, 3, 4][i];
+  if (progress >= n) {
+    endEdit();
+    sync("restoreYard", i);
+    return;
+  }
+  const x = i === 3 ? 50 : i === 4 ? 58 : 17 + Math.random() * 65,
+    y = i === 3 ? 35 + progress * 6 : i === 4 ? 42 : 34 + Math.random() * 32;
+  const hints = [
+    "Catch the pink birds",
+    "Tap the goats before they bolt",
+    "Tap the musicians to applaud",
+    "Follow the roll down the lawn",
+    "Tap the bell to retune it",
+    "Open the right envelope",
+  ];
+  hud.innerHTML =
+    '<div class="score">' +
+    cleanup[i] +
+    " " +
+    progress +
+    "/" +
+    n +
+    "<small>" +
+    hints[i] +
+    "</small></div>" +
+    btn("cancel", "Quit", "quit") +
+    '<div class="target cleanup" style="left:' +
+    x +
+    "%;top:" +
+    y +
+    '%">' +
+    btn("tidy", special(i), i === 1 ? "hen" : "") +
+    "</div>";
+  if (i === 5)
+    hud.innerHTML +=
+      '<div class="ransom">We have your sock. Bring the other one. Come alone.</div>' +
+      '<div class="target" style="left:' +
+      (x < 50 ? 80 : 20) +
+      "%;top:" +
+      y +
+      '%">' +
+      btn("decoy", icon("news")) +
+      "</div>";
+}
+
 function jobBoard() {
   const j = s.players[p].job!;
   const task = jobs[j.id];
@@ -128,6 +344,10 @@ async function attempt(action: string, id: number) {
     return;
   toast.innerText = "";
   const victim = s.players[1 - p];
+  if (action === "raid" && s.players[p].coins < 15) {
+    say("Need 15 coins");
+    return;
+  }
   if (action === "door" && (victim.fire || s.players[p].coins < 20)) {
     say(victim.fire ? "Already on the doorstep" : "Need 20 coins");
     return;
@@ -149,7 +369,9 @@ function trial() {
   round = 0;
   if (!checks.length) {
     endEdit();
-    sync(move, which, passed);
+    sync(move, which, passed).then((ok) => {
+      if (ok && move === "raid") tune(which);
+    });
     return;
   }
   editing = "trial";
@@ -251,11 +473,13 @@ function houseScreen() {
     return;
   }
   const piece = (i: number) =>
-    '<i style="background-position:' +
-    (i % 3) * 50 +
-    "% " +
-    Math.floor(i / 3) * 50 +
-    '%"></i>';
+    i >= 9
+      ? tile(i + 3)
+      : '<i style="background-position:' +
+        (i % 3) * 50 +
+        "% " +
+        Math.floor(i / 3) * 50 +
+        '%"></i>';
   const cells = h.tiles
     .map((tile, i) =>
       btn(
@@ -283,7 +507,7 @@ function houseScreen() {
           .map((item, i) =>
             btn(
               "brush" + i,
-              i >= 6 && i < 15 ? piece(i - 6) : item,
+              i >= 6 && i < 19 ? piece(i - 6) : item,
               i === paint ? "red" : "",
             ),
           )
@@ -315,7 +539,7 @@ async function cell(i: number) {
     walking = false;
     return;
   }
-  if (i === 67 && paint >= 4 && paint !== 5 && paint !== 15) {
+  if (i === 67 && paint >= 4 && paint !== 5 && paint !== 19) {
     say("Keep the entrance clear");
     return;
   }
@@ -324,7 +548,7 @@ async function cell(i: number) {
   if (paint < 6) {
     h.tiles[i] = paint;
     if (paint >= 4) h.pieces[i] = 0;
-  } else if (paint === 15) {
+  } else if (paint === 19) {
     if (h.pieces[i]) h.pieces[i] = 0;
     else h.tiles[i] = 0;
   } else if (h.tiles[i] < 4) h.pieces[i] = paint - 5;
@@ -398,6 +622,7 @@ function renderEditor() {
     ) +
     '</div><div class="tray"><div class="catalog">' +
     btn("shelf0", "Decor", pageStart === 0 ? "red" : "") +
+    btn("shelf18", "Lux", pageStart === 18 ? "red" : "") +
     btn("shelf9", "Nature", pageStart === 9 ? "red" : "") +
     "<small>" +
     s.players[p].coins +
@@ -417,15 +642,17 @@ function renderEditor() {
       .map((name, i) =>
         btn(
           "tool" + (pageStart + i),
-          '<i role="img" aria-label="' +
-            name +
-            '" style="background-image:url(/' +
-            (pageStart ? "nature" : "garden") +
-            ".png);background-position:" +
-            (i % 3) * 50 +
-            "% " +
-            Math.floor(i / 3) * 50 +
-            '%"></i>',
+          pageStart === 18
+            ? tile(i + 4)
+            : '<i role="img" aria-label="' +
+                name +
+                '" style="background-image:url(/' +
+                (pageStart ? "nature" : "garden") +
+                ".png);background-position:" +
+                (i % 3) * 50 +
+                "% " +
+                Math.floor(i / 3) * 50 +
+                '%"></i>',
           pageStart + i === tool ? "red" : "",
         ),
       )
@@ -485,7 +712,7 @@ function say(t: string) {
   clearTimeout(timer);
   timer = window.setTimeout(() => (toast.innerText = ""), 3100);
 }
-async function sync(a = "", i = 0, v = 0) {
+async function sync(a = "", i = 0, v = 0, note?: string) {
   if (busy) {
     if (a) say("Saving • try again");
     return;
@@ -499,7 +726,7 @@ async function sync(a = "", i = 0, v = 0) {
       a,
       i,
       v,
-      note: a === "send" ? letters[p] : undefined,
+      note: a === "send" ? letters[p] : note,
       design: a === "design" ? draft : undefined,
     });
     let res: Response | undefined;
@@ -528,7 +755,18 @@ async function sync(a = "", i = 0, v = 0) {
     if (data.s.rev < s.rev) return res.ok;
     const changed = data.s.rev > s.rev;
     if (changed || !online || a) {
+      const old = s.players[p],
+        incoming = data.s.players[p];
+      if (online && !a) {
+        if (data.s.news[0] && s.news[0] !== data.s.news[0]) say(data.s.news[0]);
+        if (incoming.unread && !old.unread)
+          say("New mail from " + names[1 - p]);
+        for (const id of extra(incoming).chaos)
+          if (!extra(old).chaos.includes(id)) tune(id);
+      }
       s = data.s;
+      rollover(s);
+      if (a && res.ok) link.send({ kind: "update" });
       online = true;
       draw();
       if (
@@ -537,7 +775,11 @@ async function sync(a = "", i = 0, v = 0) {
       )
         panel(menu);
     }
-    if (data.msg) say(data.msg);
+    if (
+      data.msg &&
+      (!res.ok || !["adopt", "dress", "feed", "summon"].includes(a))
+    )
+      say(data.msg);
     return res.ok;
   } catch {
     online = false;
@@ -568,6 +810,11 @@ function draw() {
       s.players[p].unread || s.players[p].stink ? icon("letter") : "",
       "mailbox " + (s.players[p].unread ? "dot" : ""),
     ) +
+    '<div class="shortcuts left">' +
+    btn("Social", link.active ? "Live" : "Social", link.active ? "red" : "") +
+    btn("Pets", "Pets") +
+    btn("Missions", "Cup") +
+    "</div>" +
     (home
       ? '<div class="shortcuts">' +
         btn("Tasks", "Tasks") +
@@ -593,7 +840,9 @@ function draw() {
     "</header>" +
     '<div class="sign">' +
     names[lot] +
-    "&rsquo;s Yard</div>" +
+    "&rsquo;s Yard<small>" +
+    titles[extra(s.players[lot]).title] +
+    "</small></div>" +
     '<div class="actions">' +
     btn(
       "Rewards",
@@ -618,10 +867,16 @@ function draw() {
     );
 }
 function close() {
+  if (menu === "Invitation" && invited >= 0) {
+    link.send({ kind: "decline" });
+    invited = -1;
+  }
   modal.hidden = true;
   menu = "";
 }
 function panel(key: string) {
+  if (menu !== key) toast.innerText = "";
+  const previous = menu === key ? modal.querySelector(".scroll")?.scrollTop : 0;
   menu = key;
   modal.hidden = false;
   const m = s.players[p],
@@ -629,7 +884,145 @@ function panel(key: string) {
     all = [...tricks, ...items];
   let body = "",
     title = key;
+  const e = extra(m);
   switch (key) {
+    case "Pets": {
+      const pet = e.pets[e.active];
+      title = "Pet club";
+      body =
+        (pet
+          ? '<div class="petbanner">' +
+            tile(pet.kind) +
+            "<div>" +
+            escapeText(pet.name) +
+            "<small>Bond " +
+            pet.bond +
+            "</small></div>" +
+            btn("feed", "Feed • 3") +
+            '</div><div class="choices">' +
+            ["Plain", "Gift", "Cap", "Crown"]
+              .map((t, j) => btn("dress" + j, t, pet.gear === j ? "red" : ""))
+              .join("") +
+            "</div>"
+          : "<p>Your first pet is free. Pick a friend!</p>") +
+        breeds
+          .map((breed, j) => {
+            const k = e.pets.findIndex((q) => q.kind === j);
+            return (
+              "<article>" +
+              tile(j) +
+              "<div>" +
+              breed +
+              "<small>" +
+              (k < 0
+                ? e.pets.length
+                  ? (j === 3 ? 120 : 50) + " coins"
+                  : "Free"
+                : escapeText(e.pets[k].name)) +
+              "</small></div>" +
+              (k < 0
+                ? btn("adopt" + j, "Adopt")
+                : k === e.active
+                  ? "Active"
+                  : btn("summon" + k, "Call")) +
+              "</article>"
+            );
+          })
+          .join("");
+      break;
+    }
+    case "Social":
+      title = "Block party";
+      body =
+        "<p>" +
+        names[1 - p] +
+        " • " +
+        link.phase +
+        "</p>" +
+        btn(
+          "connect",
+          link.active || link.phase === "Pairing" ? "Disconnect" : "Go live",
+          "red",
+        ) +
+        (link.active
+          ? '<p>Meet in one yard or race together.</p><div class="choices">' +
+            reactions.map((t, j) => btn("react" + j, t)).join("") +
+            "</div>" +
+            games
+              .map((t, j) => row("Games", t, btn("invite" + j, "Invite")))
+              .join("")
+          : "<p>Both players tap Go live to share movement and play together. Direct connections share your network address with your neighbor. Use only with someone you trust.</p>") +
+        '<div class="tabs">' +
+        btn("gift", "Gift 20 coins") +
+        btn("Mail", "Mailbox") +
+        "</div><p>" +
+        btn("sound", muted ? "Sound off" : "Sound on") +
+        btn("music", music ? "Music on" : "Music off") +
+        "</p>";
+      break;
+    case "Invitation":
+      title = "Live challenge";
+      body =
+        "<p>" +
+        names[1 - p] +
+        " wants to play " +
+        games[invited] +
+        "!</p>" +
+        btn("accept", "Play together", "red") +
+        btn("close", "Later");
+      break;
+    case "Missions":
+      title = "Block Cup";
+      body =
+        "<p>" +
+        seasonNames[seasonIndex()] +
+        " • " +
+        names[p] +
+        " " +
+        e.points +
+        " vs " +
+        names[1 - p] +
+        " " +
+        extra(n).points +
+        "</p><small>Weekly leader gets 150 coins on Monday UTC. Earn points for chores, games, pranks and cleanup.</small>" +
+        today()
+          .map(([id, t], j) =>
+            row(
+              "gift",
+              t,
+              e.claimed.includes(id)
+                ? "Done"
+                : e.done.includes(id)
+                  ? btn("mission" + j, "+35")
+                  : "Open",
+            ),
+          )
+          .join("") +
+        "<small>Finish all three for a rare yard item and a star jacket. Claim two to unlock a monthly festival prize.</small>" +
+        btn(
+          "festival",
+          e.season === new Date().toISOString().slice(0, 7)
+            ? "Collected"
+            : "Festival prize",
+        ) +
+        "<p>Choose your title</p>" +
+        titles
+          .map((t, j) =>
+            row(
+              "trophy",
+              t,
+              e.title === j
+                ? "Active"
+                : unlocked(m)[j]
+                  ? btn("title" + j, "Wear")
+                  : ["", "2 hits", "2 cleans", "6 hits", "Bond 3", "Win cup"][
+                      j
+                    ],
+            ),
+          )
+          .join("");
+      break;
+
     case "Tasks":
       title = "Odd jobs";
       body =
@@ -712,6 +1105,7 @@ function panel(key: string) {
       break;
     case "Rewards":
       body =
+        btn("Missions", "Daily missions", "red") +
         row(
           "gift",
           "Daily coins",
@@ -749,6 +1143,15 @@ function panel(key: string) {
           m.camera ? "Armed" : btn("camera", "60 coins"),
           "Disguise challenge",
         ) +
+        row(
+          "trap",
+          "Skunk sprinkler",
+          e.shield ? "Armed" : btn("spray", "25 coins"),
+          "Stops one stunt",
+        ) +
+        e.chaos
+          .map((id) => row("Pranks", raids[id], btn("sweep" + id, "Clean")))
+          .join("") +
         (m.fire ? row("sack", "Flaming poo", btn("stomp", "Stomp")) : "") +
         m.mess
           .map((i) => row(objects[i], all[i], btn("clean" + i, "Clean")))
@@ -832,6 +1235,29 @@ function panel(key: string) {
             btn("Mail", "Send"),
             "Straight to the mailbox",
           ) +
+          raids
+            .map(
+              (name, j) =>
+                "<article>" +
+                special(j) +
+                "<div>" +
+                name +
+                "<small>" +
+                [
+                  "100 flamingos",
+                  "Hide the flowers",
+                  "An unwanted encore",
+                  "Wrap the house",
+                  "A very rude doorbell",
+                  "Missing sock mystery",
+                ][j] +
+                "</small></div>" +
+                (extra(n).chaos.includes(j)
+                  ? "Active"
+                  : btn("raid" + j, "15 coins")) +
+                "</article>",
+            )
+            .join("") +
           "<p>Buy supplies, then use them at " +
           names[1 - p] +
           "&rsquo;s yard.</p>" +
@@ -894,11 +1320,16 @@ function panel(key: string) {
     '</h2><div class="scroll">' +
     body +
     "</div></div>";
+  if (previous) modal.querySelector(".scroll")!.scrollTop = previous;
 }
 modal.addEventListener("input", (e) => {
   if (e.target instanceof HTMLTextAreaElement) letters[p] = e.target.value;
 });
 function scrub(i: number) {
+  if (i >= 20) {
+    clearStunt(i - 20);
+    return;
+  }
   if (lot !== p) {
     say("Only the owner can clean up");
     return;
@@ -907,6 +1338,8 @@ function scrub(i: number) {
     clean = i;
     count = 0;
   }
+  tone([330, 370, 440, 550, 660, 780][count % 6], 0.2);
+  scene.fadeMess(i, count + 1);
   const left = 3 + Math.floor(i / 3) - ++count;
   if (left > 0) say("Scrub! Tap " + left + " more");
   else {
@@ -914,9 +1347,17 @@ function scrub(i: number) {
     sync("clean", i);
   }
 }
+function ring() {
+  if (extra(s.players[lot]).chaos.includes(4)) tune(4);
+  else {
+    tone(680, 0.5);
+    tone(520, 0.55, 0.2);
+  }
+  openHouse(true);
+}
 scene.onTap = (i) =>
   !editing && i === -1
-    ? openHouse(true)
+    ? ring()
     : editing
       ? undefined
       : i === -2
@@ -928,14 +1369,24 @@ scene.onTap = (i) =>
           : i < 0
             ? panel(lot === p ? "Yard" : "Pranks")
             : scrub(i);
+let previousScore = -1;
 scene.status = (t) => {
-  hud.querySelector("b")!.textContent = t;
+  hud.querySelector("b")!.textContent =
+    t + (liveRound ? " • " + names[1 - p] + " " + theirScore : "");
+  if (liveRound && scene.score !== previousScore) {
+    previousScore = scene.score;
+    link.send({ kind: "points", id: game, score: scene.score });
+  }
 };
 scene.finish = (v) => {
   draw();
+  const key = liveRound ? roundKey : undefined;
+  liveRound = false;
+  previousScore = -1;
+  tune(0);
   panel("Games");
   say(v + " points");
-  sync("score", game, v);
+  sync("score", game, v, key);
 };
 document.addEventListener("click", async (e) => {
   const b = (e.target as Element).closest("button");
@@ -946,6 +1397,69 @@ document.addEventListener("click", async (e) => {
   const [, a, num] = b.dataset.a!.match(/^(\D+)(\d*)$/)!,
     i = Number(num);
   switch (a) {
+    case "adopt": {
+      const name = prompt("Name your " + breeds[i] + " (up to 16 characters)");
+      if (name?.trim()) await sync("adopt", i, 0, name.trim().slice(0, 16));
+      break;
+    }
+    case "summon":
+    case "feed":
+    case "dress":
+    case "gift":
+    case "mission":
+    case "festival":
+    case "title":
+    case "spray":
+      if (a === "festival" && extra(s.players[p]).claimed.length < 2) {
+        say("Claim two missions first");
+        break;
+      }
+      if (await sync(a, i)) tune(0);
+      break;
+    case "raid":
+      attempt(a, i);
+      break;
+    case "sweep":
+      lot = p;
+      draw();
+      clearStunt(i);
+      break;
+    case "tidy":
+      if (cleanRound === 2) tone([392, 523, 659, 784, 1046][progress], 0.34);
+      if (cleanRound === 4) tune(4);
+      progress++;
+      scene.fadeMess(20 + cleanRound, progress);
+      cleanupFrame();
+      break;
+    case "decoy":
+      say("That's today's paper!");
+      break;
+    case "sound":
+    case "music":
+      toggle(a === "music");
+      panel("Social");
+      break;
+    case "connect":
+      if (link.active || link.phase === "Pairing") link.stop();
+      else void link.connect(p);
+      break;
+    case "react":
+      link.send({ kind: "reaction", id: i });
+      say(reactions[i]);
+      break;
+    case "invite":
+      pending = i;
+      link.send({ kind: "invite", id: i });
+      close();
+      say("Challenge sent!");
+      setTimeout(() => {
+        if (pending === i) pending = -1;
+      }, 30000);
+      break;
+    case "accept":
+      link.send({ kind: "accept", id: invited });
+      break;
+
     case "architect":
       openHouse();
       break;
@@ -1108,6 +1622,10 @@ document.addEventListener("click", async (e) => {
       renderEditor();
       break;
     case "pick":
+      if (category === 8 && i === 7 && !extra(s.players[p]).loot.length) {
+        say("Claim three daily missions to unlock");
+        break;
+      }
       draft!.look[category] = i;
       renderEditor();
       break;
@@ -1147,6 +1665,7 @@ document.addEventListener("click", async (e) => {
       draw();
       break;
     case "swap":
+      link.stop();
       lot = p = 1 - p;
       remember();
       close();
@@ -1193,20 +1712,13 @@ document.addEventListener("click", async (e) => {
       panel("How");
       break;
     case "start":
-      if (!scene.ready) {
-        say("Loading artwork...");
-        return;
-      }
-      close();
-      toast.innerText = "";
-      hud.innerHTML =
-        '<div class="score">' +
-        games[game] +
-        "<b></b></div>" +
-        btn("quit", "Quit", "quit");
-      scene.launch(game);
+      begin(game);
       break;
     case "quit":
+      if (liveRound) {
+        liveRound = false;
+        sync("score", game, 0, roundKey);
+      }
       scene.mode = -1;
       draw();
       panel("Games");

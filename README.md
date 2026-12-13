@@ -19,3 +19,11 @@ In Safari use Share → Add to Home Screen and enable Open as Web App if availab
 Tap House to build or customize an exterior. Select Rooms to lay floors, place partitions and doorways, and furnish the house. The arrow marks the entrance. Walk previews the layout. Return to Edit rooms to save it. Tap a built house to visit. Existing purchased tiers retain their value.
 
 Run node housing.mjs against the development server to test saving through a simulated network failure and walking through a friend's house. Production mutations carry an operation ID so a retry after a dropped response won't charge twice within the last 64 moves.
+
+## Block party
+
+Both people open Social → Go live in the same neighborhood. Direct WebRTC uses a Google STUN lookup and shares connection information with the other phone. Pair only with someone you trust. If a direct path is unavailable, the private Blob relay exchanges recent updates while both apps are foregrounded. Relay positions may lag. The relay function ignores records older than 22 seconds and requests a one-day storage lifetime. Ordinary solo play does not start a live session. Scores are trusted, and simultaneous matches use their own IDs, independent of asynchronous challenges.
+
+Pets includes a free first adoption, feeding and accessories. Build → Lux has four larger yard items. Cup tracks rotating daily jobs, the monthly festival prize and the weekly competition. Resets use UTC, while yard lighting follows the device clock. Choose music and sound under Social. The first daily trio gives the Star jacket and each completed trio awards a random Lux item.
+
+Run node v2.mjs against npm run dev to exercise two isolated phone profiles. The script uses Chromium, waits for a full round, and writes captures to /tmp.

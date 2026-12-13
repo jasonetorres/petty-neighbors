@@ -82,6 +82,11 @@ export function tailor(p: number, look: number[], preview = false) {
     g.translate(0, step ? -1 : 0);
     if ([2, 3].includes(cut))
       round(32, cut === 3 ? 28 : 23, 16, cut === 3 ? 16 : 12, h);
+    if (cut === 7 || cut === 8)
+      for (const x of [16, 48]) {
+        round(x, cut === 7 ? 22 : 9, 6, cut === 7 ? 13 : 6, h);
+        ell(x, cut === 7 ? 13 : 10, 4, 2, a);
+      }
     if (cut === 4) for (const x of [17, 47]) round(x, 12, 7, 7, h);
     for (const dir of [-1, 1]) {
       const x = 32 + dir * 5,
@@ -110,6 +115,22 @@ export function tailor(p: number, look: number[], preview = false) {
     round(32, 39, 9, 7, t);
     rect(25, 39, 14, 6, t);
     rect(25, 44, 15, 2, shade(t));
+    if (top === 7) {
+      rect(27, 36, 10, 10, "50308c");
+      rect(29, 39, 6, 2, "ffdc39");
+      rect(31, 37, 2, 6, "ffdc39");
+      rect(25, 44, 14, 1, "ffc85b");
+    }
+    if (top === 5) {
+      rect(29, 36, 6, 10, w);
+      rect(37, 38, 3, 4, w);
+      rect(22, 39, 3, 2, w);
+      rect(39, 39, 3, 2, w);
+    }
+    if (top === 6) {
+      for (const x of [30, 34]) ell(x, 39, 2, 2, "fc466d");
+      ell(32, 41, 2, 2, "fc466d");
+    }
     if (top === 1) {
       rect(30, 35, 5, 10, w);
       rect(29, 36, 1, 9, k);
@@ -179,6 +200,15 @@ export function tailor(p: number, look: number[], preview = false) {
     rect(29, 30, 1, 1, k);
     rect(35, 30, 1, 1, k);
     rect(31, 31, 3, 1, w);
+    if (face === 5)
+      for (const x of [26, 38]) {
+        rect(x - 3, 21, 7, 2, k);
+        rect(x + (x < 32 ? -4 : 3), 20, 2, 2, k);
+      }
+    if (face === 6) {
+      ell(32, 32, 3, 1, "db4360");
+      rect(30, 31, 3, 1, "ffadc7");
+    }
     if (face === 2) {
       for (const side of [-1, 1]) {
         ell(32 + side * 4, 30, 4, 2, shade(h, -14));
