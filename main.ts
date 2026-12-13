@@ -345,22 +345,40 @@ async function sync(a = "", i = 0, v = 0) {
   }
   busy = !!a;
   try {
-    const res = await fetch("/api/yard", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        room,
-        p,
-        a,
-        i,
-        v,
-        note: a === "send" ? letters[p] : undefined,
-        design: a === "design" ? draft : undefined,
-      }),
+    const payload = JSON.stringify({
+      room,
+      op: crypto.randomUUID(),
+      p,
+      a,
+      i,
+      v,
+      note: a === "send" ? letters[p] : undefined,
+      design: a === "design" ? draft : undefined,
     });
+    let res: Response | undefined;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt)
+        await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 10000);
+      try {
+        res = await fetch("/api/yard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: payload,
+          signal: controller.signal,
+        });
+        if (res.ok || res.status === 409) break;
+      } catch {
+        res = undefined;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    if (!res) throw Error();
     const data = await res.json();
     if (!data.s) throw Error();
-    if (!a && data.s.rev < s.rev) return true;
+    if (data.s.rev < s.rev) return res.ok;
     const changed = data.s.rev > s.rev;
     if (changed || !online || a) {
       s = data.s;
@@ -376,12 +394,17 @@ async function sync(a = "", i = 0, v = 0) {
     return res.ok;
   } catch {
     online = false;
-    say("Disconnected • changes not saved");
+    if (a) say("Save unconfirmed • checking connection");
     draw();
   } finally {
     if (a) busy = false;
   }
 }
+const reconnect = () => {
+  if (!busy && !document.hidden) sync();
+};
+window.addEventListener("online", reconnect);
+document.addEventListener("visibilitychange", reconnect);
 setInterval(() => {
   if (!document.hidden && scene.mode < 0 && !busy) sync();
 }, 10000);
