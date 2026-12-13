@@ -519,3 +519,21 @@ textarea {
 .designBar {
   font-size: 4cqw;
 }
+.catalog {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  margin-bottom: 4px;
+}
+.catalog button {
+  flex: 1;
+  font-size: 4cqw;
+  min-height: 36px;
+}
+.pieces i {
+  height: min(5.9cqh, 12cqw);
+}
+.pieces button:last-child {
+  font-size: 3.5cqw;
+}

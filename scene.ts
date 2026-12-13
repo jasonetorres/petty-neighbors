@@ -35,6 +35,10 @@ export class Block extends Phaser.Scene {
       frameHeight: 384,
     });
 
+    this.load.spritesheet("nature", "/nature.png", {
+      frameWidth: 192,
+      frameHeight: 192,
+    });
     this.load.spritesheet("garden", "/garden.png", {
       frameWidth: 192,
       frameHeight: 192,
@@ -98,9 +102,34 @@ export class Block extends Phaser.Scene {
         .setDisplaySize(size, size);
     }
     for (const [id, x, y] of [...d.garden].sort((a, b) => a[2] - b[2])) {
-      const size = [46, 70, 62, 86, 54, 64, 62, 55, 72][id];
-      this.add.ellipse(x, y + size * 0.34, size * 0.7, 10, 0x391739, 0.28);
-      this.add.image(x, y, "garden", id).setDisplaySize(size, size);
+      const size = [
+        46, 70, 62, 86, 54, 64, 62, 55, 72, 132, 96, 74, 84, 60, 46, 60, 90, 66,
+      ][id];
+      if (id !== 9 && id !== 14)
+        this.add.ellipse(x, y + size * 0.34, size * 0.7, 10, 0x391739, 0.28);
+      this.add
+        .image(x, y, id < 9 ? "garden" : "nature", id % 9)
+        .setDisplaySize(size, size);
+      if (id === 9)
+        for (let j = 0; j < 3; j++) {
+          const glint = this.add.ellipse(
+            x - 24 + j * 21,
+            y + 6 * Math.sin(j * 4),
+            8,
+            2,
+            0xfffdd1,
+            0.85,
+          );
+          this.tweens.add({
+            targets: glint,
+            x: "+=8",
+            alpha: 0,
+            delay: 300 * j,
+            duration: 950,
+            repeat: -1,
+            yoyo: true,
+          });
+        }
     }
     if (preview) return;
     const owner = s.players[lot];

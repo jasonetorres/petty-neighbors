@@ -73,3 +73,13 @@ prepareLots(old);
 assert.equal(old.players[0].design.garden.length, 0);
 assert.equal(estimate(old.players[0], d), 0);
 assert.equal(old.players[0].bag[14], 1);
+const pondWorld = fresh();
+const yard = defaults(0);
+yard.garden = [
+  [9, 120, 340],
+  [14, 160, 450],
+];
+play(pondWorld, 0, "design", 0, 0, yard);
+assert.equal(pondWorld.players[0].coins, 20);
+play(pondWorld, 0, "design", 0, 0, defaults(0));
+assert.equal(estimate(pondWorld.players[0], yard), 0);

@@ -332,6 +332,15 @@ export const furniture = [
   "Well",
   "Kennel",
   "Picnic",
+  "Koi pond",
+  "Apple tree",
+  "Veggie bed",
+  "Henhouse",
+  "Fence",
+  "Stone path",
+  "Sunflowers",
+  "Swing",
+  "Fire pit",
 ];
 export type Design = {
   styled?: boolean;
@@ -357,12 +366,12 @@ export function valid(d: Design) {
     d.look.length === Object.keys(features).length &&
     Object.values(features).every((a, i) => int(d.look[i], a.length)) &&
     Array.isArray(d.garden) &&
-    d.garden.length <= 16 &&
+    d.garden.length <= 40 &&
     d.garden.every(
       (q) =>
         Array.isArray(q) &&
         q.length === 3 &&
-        int(q[0], 9) &&
+        int(q[0], furniture.length) &&
         int(q[1], 339) &&
         q[1] >= 21 &&
         int(q[2], 496) &&
@@ -370,7 +379,9 @@ export function valid(d: Design) {
     )
   );
 }
-export const prices = [15, 35, 65, 55, 40, 25, 60, 45, 50];
+export const prices = [
+  15, 35, 65, 55, 40, 25, 60, 45, 50, 75, 40, 25, 65, 8, 5, 15, 50, 35,
+];
 export const stages = [150, 275, 450, 700];
 export const jobs = [
   { name: "Pull weeds", icon: "grass", count: 6, pay: 35 },

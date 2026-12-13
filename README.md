@@ -10,6 +10,6 @@ Production uses the Vercel function in api/yard.ts with a connected private Blob
 
 ## Personalization and iOS
 
-Use Build to select a property, place up to 16 pieces, erase or undo, then save. The Stylist is under Yard and the player portrait. Visitors see the saved owner on the porch. Styling is free. Jobs pay coins for house upgrades and landscaping. Removed pieces stay in storage. Run node lots.mjs to test chores, mail, pranks and the camera. Run node personalize.mjs against the local server for an automated two-phone check.
+Use Build to select a property, place up to 40 pieces from Decor and Nature, erase or undo, then save. The Stylist is under Yard and the player portrait. Visitors see the saved owner on the porch. Styling is free. Jobs pay coins for house upgrades and landscaping. Removed pieces stay in storage. Run node lots.mjs to test chores, mail, pranks and the camera. Run node personalize.mjs against the local server for an automated two-phone check.
 
 In Safari use Share → Add to Home Screen and enable Open as Web App if available. The installed game requires internet. Save Profile → My link privately before installing. If the standalone app opens a new neighborhood, use Profile → Restore to paste the link.

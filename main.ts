@@ -60,6 +60,7 @@ const row = (k: string, title: string, action: string, desc = "") =>
   action +
   "</article>";
 let draft: Design | undefined,
+  pageStart = 0,
   tool = 0,
   category = 0,
   editing = "",
@@ -248,10 +249,13 @@ function renderEditor() {
       estimate(s.players[p], d) ? "Pay " + estimate(s.players[p], d) : "Save",
       "red",
     ) +
-    '</div><div class="tray"><small>' +
+    '</div><div class="tray"><div class="catalog">' +
+    btn("shelf0", "Decor", pageStart === 0 ? "red" : "") +
+    btn("shelf9", "Nature", pageStart === 9 ? "red" : "") +
+    "<small>" +
     s.players[p].coins +
-    ' coins • Tap lawn to place</small><div class="tools">' +
-    (tool === 9
+    ' coins</small></div><div class="tools">' +
+    (tool === furniture.length
       ? "Tap a piece to remove"
       : furniture[tool] +
         " • " +
@@ -261,28 +265,36 @@ function renderEditor() {
     btn("clear", "Clear") +
     btn("undo", "Undo") +
     '</div><div class="pieces">' +
-    [...furniture, "Erase"]
+    furniture
+      .slice(pageStart, pageStart + 9)
       .map((name, i) =>
         btn(
-          "tool" + i,
-          i === 9
-            ? "×"
-            : '<i style="background-position:' +
-                (i % 3) * 50 +
-                "% " +
-                Math.floor(i / 3) * 50 +
-                '%"></i>',
-          i === tool ? "red" : "",
+          "tool" + (pageStart + i),
+          '<i role="img" aria-label="' +
+            name +
+            '" style="background-image:url(/' +
+            (pageStart ? "nature" : "garden") +
+            ".png);background-position:" +
+            (i % 3) * 50 +
+            "% " +
+            Math.floor(i / 3) * 50 +
+            '%"></i>',
+          pageStart + i === tool ? "red" : "",
         ),
       )
       .join("") +
+    btn(
+      "tool" + furniture.length,
+      "Erase",
+      tool === furniture.length ? "red" : "",
+    ) +
     "</div></div>";
 }
 scene.place = (x, y) => {
   if (!draft || editing !== "landscape") return;
   const list = draft.garden;
   const old = structuredClone(list);
-  if (tool === 9) {
+  if (tool === furniture.length) {
     let best = 42,
       hit = -1;
     list.forEach(([, a, b], i) => {
@@ -299,13 +311,15 @@ scene.place = (x, y) => {
       say("Tap the lawn above the fence");
       return;
     }
-    if (list.length >= 16) {
+    if (list.length >= 40) {
       say("Full yard • erase a piece first");
       return;
     }
     list.push([
       tool,
-      Math.round(Math.max(21, Math.min(338, x))),
+      Math.round(
+        Math.max(tool === 9 ? 64 : 21, Math.min(tool === 9 ? 296 : 338, x)),
+      ),
       Math.round(Math.max(170, Math.min(495, y))),
     ]);
   }
@@ -849,6 +863,7 @@ document.addEventListener("click", async (e) => {
       lot = p;
       draft = structuredClone(saved(p));
       category = 0;
+      pageStart = 0;
       tool = 0;
       undo = [];
       scene.placeMode = a === "landscape";
@@ -882,6 +897,10 @@ document.addEventListener("click", async (e) => {
     case "next":
     case "back":
       category = (category + (a === "next" ? 1 : 14)) % 15;
+      renderEditor();
+      break;
+    case "shelf":
+      pageStart = tool = i;
       renderEditor();
       break;
     case "tool":
